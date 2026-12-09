@@ -1,0 +1,15 @@
+# Local secret files (never commit API keys)
+razorpay.properties
+.env
+*.env.local
+
+# Database, logs & IDE files
+*.mv.db
+*.trace.db
+*.log
+.DS_Store
+
+# Build & dependencies
+backend/target/
+frontend/node_modules/
+frontend/dist/
