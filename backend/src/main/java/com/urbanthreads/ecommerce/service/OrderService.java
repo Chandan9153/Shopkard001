@@ -5,8 +5,10 @@ import com.urbanthreads.ecommerce.dto.OrderResponse;
 import com.urbanthreads.ecommerce.entity.Order;
 import com.urbanthreads.ecommerce.entity.OrderItem;
 import com.urbanthreads.ecommerce.entity.OrderStatus;
+import com.urbanthreads.ecommerce.entity.Product;
 import com.urbanthreads.ecommerce.entity.User;
 import com.urbanthreads.ecommerce.repository.OrderRepository;
+import com.urbanthreads.ecommerce.repository.ProductRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -27,15 +29,21 @@ public class OrderService {
     private final AuthService authService;
     private final PaymentSlipPdfService paymentSlipPdfService;
     private final EmailService emailService;
+    private final ProductRepository productRepository;
+    private final ProductSizeService productSizeService;
 
     public OrderService(OrderRepository orderRepository,
                         AuthService authService,
                         PaymentSlipPdfService paymentSlipPdfService,
-                        EmailService emailService) {
+                        EmailService emailService,
+                        ProductRepository productRepository,
+                        ProductSizeService productSizeService) {
         this.orderRepository = orderRepository;
         this.authService = authService;
         this.paymentSlipPdfService = paymentSlipPdfService;
         this.emailService = emailService;
+        this.productRepository = productRepository;
+        this.productSizeService = productSizeService;
     }
 
     @Transactional(readOnly = true)
@@ -146,6 +154,38 @@ public class OrderService {
             fail.put("error", sanitized);
             return fail;
         }
+    }
+
+    @Transactional
+    public Map<String, Object> cancelOrderForUser(String username, String orderId) {
+        Order order = findConfirmedOrderForUser(username, orderId);
+        String current = order.getFulfillmentStatus() != null ? order.getFulfillmentStatus().trim() : "Placed";
+
+        if ("Cancelled".equalsIgnoreCase(current)) {
+            throw new IllegalArgumentException("Order is already cancelled.");
+        }
+        if ("Shipped".equalsIgnoreCase(current) || "Delivered".equalsIgnoreCase(current)) {
+            throw new IllegalArgumentException("Orders already " + current + " cannot be cancelled. Please click Need Help? to request support.");
+        }
+
+        if (order.getOrderItems() != null) {
+            for (OrderItem item : order.getOrderItems()) {
+                Product product = item.getProduct();
+                if (product != null && item.getQuantity() != null && item.getQuantity() > 0) {
+                    productSizeService.restoreStockForCancellation(product, item.getSize(), item.getQuantity());
+                }
+            }
+        }
+
+        order.setFulfillmentStatus("Cancelled");
+        orderRepository.save(order);
+
+        log.info("Customer {} cancelled order {}", username, orderId);
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("orderId", order.getOrderId());
+        res.put("fulfillmentStatus", "Cancelled");
+        res.put("message", "Order #" + order.getOrderId() + " cancelled successfully.");
+        return res;
     }
 
     private Order findConfirmedOrderForUser(String username, String orderId) {

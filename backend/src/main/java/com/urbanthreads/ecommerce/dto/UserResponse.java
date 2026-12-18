@@ -7,6 +7,7 @@ public class UserResponse {
     private String username;
     private String email;
     private String role;
+    private boolean mustChangePassword;
     private LocalDateTime createdAt;
 
     public UserResponse() {}
@@ -30,6 +31,9 @@ public class UserResponse {
 
     public String getRole() { return role; }
     public void setRole(String role) { this.role = role; }
+
+    public boolean isMustChangePassword() { return mustChangePassword; }
+    public void setMustChangePassword(boolean mustChangePassword) { this.mustChangePassword = mustChangePassword; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

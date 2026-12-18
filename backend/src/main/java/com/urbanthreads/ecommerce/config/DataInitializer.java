@@ -2,6 +2,7 @@ package com.urbanthreads.ecommerce.config;
 
 import com.urbanthreads.ecommerce.entity.*;
 import com.urbanthreads.ecommerce.repository.*;
+import com.urbanthreads.ecommerce.service.ProductSizeService;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
@@ -19,6 +20,8 @@ public class DataInitializer implements CommandLineRunner {
     private final CategoryRepository categoryRepository;
     private final ProductRepository productRepository;
     private final ProductImageRepository productImageRepository;
+    private final ProductSizeRepository productSizeRepository;
+    private final ProductSizeService productSizeService;
     private final ProductReviewRepository productReviewRepository;
     private final CouponRepository couponRepository;
     private final PasswordEncoder passwordEncoder;
@@ -27,6 +30,8 @@ public class DataInitializer implements CommandLineRunner {
                            CategoryRepository categoryRepository,
                            ProductRepository productRepository,
                            ProductImageRepository productImageRepository,
+                           ProductSizeRepository productSizeRepository,
+                           ProductSizeService productSizeService,
                            ProductReviewRepository productReviewRepository,
                            CouponRepository couponRepository,
                            PasswordEncoder passwordEncoder) {
@@ -34,6 +39,8 @@ public class DataInitializer implements CommandLineRunner {
         this.categoryRepository = categoryRepository;
         this.productRepository = productRepository;
         this.productImageRepository = productImageRepository;
+        this.productSizeRepository = productSizeRepository;
+        this.productSizeService = productSizeService;
         this.productReviewRepository = productReviewRepository;
         this.couponRepository = couponRepository;
         this.passwordEncoder = passwordEncoder;
@@ -44,17 +51,14 @@ public class DataInitializer implements CommandLineRunner {
     @Override
     @Transactional
     public void run(String... args) {
-        // 1. Seed Admin & Customer accounts if absent
-        if (userRepository.findByUsername("admin").isEmpty()) {
+        // 1. Seed Admin & Customer accounts only if users table is empty (BCrypt hashed)
+        if (userRepository.count() == 0) {
             userRepository.save(new User(
                     "admin",
                     "admin@urbanthreads.com",
                     passwordEncoder.encode("admin123"),
                     Role.ADMIN
             ));
-        }
-
-        if (userRepository.findByUsername("customer").isEmpty()) {
             userRepository.save(new User(
                     "customer",
                     "customer@urbanthreads.com",
@@ -63,39 +67,46 @@ public class DataInitializer implements CommandLineRunner {
             ));
         }
 
-        // 2. Ensure all 6 categories exist
-        Category mens = ensureCategory("Men");
-        Category womens = ensureCategory("Women");
-        Category kids = ensureCategory("Kids");
-        Category ethnic = ensureCategory("Ethnic Wear");
-        Category streetwear = ensureCategory("Hoodies & Tees");
-        Category winter = ensureCategory("Winter Wear");
+        // 2. Seed categories and sample products only if tables are empty (never delete/overwrite existing data)
+        if (categoryRepository.count() == 0 && productRepository.count() == 0) {
+            Category mens = ensureCategory("Men");
+            Category womens = ensureCategory("Women");
+            Category kids = ensureCategory("Kids");
+            Category ethnic = ensureCategory("Ethnic Wear");
+            Category streetwear = ensureCategory("Hoodies & Tees");
+            Category winter = ensureCategory("Winter Wear");
 
-        // 3. Seed 20 products per category (120 total) idempotently
-        seedCategoryProducts(mens, mensProducts());
-        seedCategoryProducts(womens, womensProducts());
-        seedCategoryProducts(kids, kidsProducts());
-        seedCategoryProducts(ethnic, ethnicProducts());
-        seedCategoryProducts(streetwear, hoodiesAndTeesProducts());
-        seedCategoryProducts(winter, winterProducts());
+            seedCategoryProducts(mens, mensProducts());
+            seedCategoryProducts(womens, womensProducts());
+            seedCategoryProducts(kids, kidsProducts());
+            seedCategoryProducts(ethnic, ethnicProducts());
+            seedCategoryProducts(streetwear, hoodiesAndTeesProducts());
+            seedCategoryProducts(winter, winterProducts());
+        } else if (productSizeRepository.count() == 0 && productRepository.count() > 0) {
+            // Non-destructive backfill of product_sizes for upgraded databases
+            for (Product p : productRepository.findAll()) {
+                productSizeService.ensureInitialized(p);
+            }
+        }
 
-        // 4. Ensure every product has initial realistic reviews
-        for (Product p : productRepository.findAll()) {
-            if (productReviewRepository.countByProduct_ProductId(p.getProductId()) == 0) {
+        // 3. Seed initial realistic reviews only if reviews table is empty
+        if (productReviewRepository.count() == 0) {
+            for (Product p : productRepository.findAll()) {
                 seedReviewsForProduct(p);
             }
         }
 
-        // 5. Seed active promotional coupon codes
+        // 4. Seed active promotional coupon codes only if coupons table is empty
         if (couponRepository.count() == 0) {
             couponRepository.save(new Coupon("SHOP10", "PERCENT", new BigDecimal("10"), new BigDecimal("999"), new BigDecimal("500"), true, "10% OFF (up to ₹500) on orders ₹999+"));
             couponRepository.save(new Coupon("SAVE200", "FLAT", new BigDecimal("200"), new BigDecimal("1499"), null, true, "Flat ₹200 OFF on orders ₹1,499+"));
             couponRepository.save(new Coupon("WELCOME15", "PERCENT", new BigDecimal("15"), new BigDecimal("1999"), new BigDecimal("750"), true, "15% OFF (up to ₹750) on orders ₹1,999+"));
-        }
-        if (couponRepository.findByCodeIgnoreCase("FIRST10").isEmpty()) {
             Coupon first10 = new Coupon("FIRST10", "PERCENT", new BigDecimal("10"), new BigDecimal("499"), new BigDecimal("500"), true, "10% OFF (up to ₹500) for your 1st ShopKart order ₹499+");
             first10.setFirstOrderOnly(true);
             couponRepository.save(first10);
+            couponRepository.save(new Coupon("ORDER10", "PERCENT", new BigDecimal("10"), new BigDecimal("500"), null, true, "10% OFF on orders ₹500+"));
+            couponRepository.save(new Coupon("ORDER15", "PERCENT", new BigDecimal("15"), new BigDecimal("1000"), null, true, "15% OFF on orders ₹1,000+"));
+            couponRepository.save(new Coupon("ORDER20", "PERCENT", new BigDecimal("20"), new BigDecimal("2000"), null, true, "20% OFF on orders ₹2,000+"));
         }
     }
 
@@ -311,5 +322,6 @@ public class DataInitializer implements CommandLineRunner {
         }
         saved.setImages(imageEntities);
         productRepository.save(saved);
+        productSizeService.ensureInitialized(saved);
     }
 }

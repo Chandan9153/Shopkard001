@@ -55,10 +55,10 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 // Allow OPTIONS pre-flight calls
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                // Public auth & rule-based chatbot endpoints (auth still parsed when cookie/token is sent)
-                .requestMatchers("/api/users/register", "/api/auth/login", "/api/chat", "/api/chat/**").permitAll()
+                // Public auth, health check & rule-based chatbot endpoints (auth still parsed when cookie/token is sent)
+                .requestMatchers("/api/health/**", "/api/users/register", "/api/auth/login", "/api/auth/forgot-password/**", "/api/chat", "/api/chat/**").permitAll()
                 // Public catalog, offers & pincode lookup endpoints
-                .requestMatchers(HttpMethod.GET, "/api/categories", "/api/products", "/api/categories/**", "/api/products/**", "/api/coupons", "/api/pincode/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/categories", "/api/products", "/api/categories/**", "/api/products/**", "/api/coupons", "/api/pincode/**", "/api/support/info").permitAll()
                 // Static resources & index
                 .requestMatchers("/", "/index.html", "/favicon.ico", "/static/**", "/assets/**", "/*.js", "/*.css", "/*.html", "/manifest.json").permitAll()
                 // Admin endpoints strictly restricted to ADMIN role (403 for customers)

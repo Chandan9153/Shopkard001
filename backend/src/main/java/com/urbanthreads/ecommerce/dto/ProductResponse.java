@@ -16,6 +16,7 @@ public class ProductResponse {
     private Double rating;
     private Integer reviewCount;
     private List<String> sizes;
+    private Map<String, Integer> sizeStock;
     private List<String> highlights;
     private Map<String, String> specifications;
 
@@ -72,6 +73,9 @@ public class ProductResponse {
 
     public List<String> getSizes() { return sizes; }
     public void setSizes(List<String> sizes) { this.sizes = sizes; }
+
+    public Map<String, Integer> getSizeStock() { return sizeStock; }
+    public void setSizeStock(Map<String, Integer> sizeStock) { this.sizeStock = sizeStock; }
 
     public List<String> getHighlights() { return highlights; }
     public void setHighlights(List<String> highlights) { this.highlights = highlights; }

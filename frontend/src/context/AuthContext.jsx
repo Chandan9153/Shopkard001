@@ -12,11 +12,14 @@ export function AuthProvider({ children }) {
       const res = await apiRequest('/api/auth/me');
       if (res.ok && res.data) {
         setCurrentUser(res.data);
+        return res.data;
       } else {
         setCurrentUser(null);
+        return null;
       }
     } catch {
       setCurrentUser(null);
+      return null;
     } finally {
       setLoading(false);
     }
@@ -33,8 +36,8 @@ export function AuthProvider({ children }) {
     });
 
     if (res.ok) {
-      await checkAuth();
-      return { success: true };
+      const user = await checkAuth();
+      return { success: true, user };
     }
     return { success: false, error: res.error };
   };

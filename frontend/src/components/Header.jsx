@@ -59,6 +59,12 @@ export default function Header({ currentRoute, navigateTo }) {
                   <a href="#addresses" onClick={(e) => { e.preventDefault(); navigateTo('addresses'); }}>
                     📍 My Addresses
                   </a>
+                  <a href="#security" onClick={(e) => { e.preventDefault(); navigateTo('security'); }}>
+                    🔐 Account Security
+                  </a>
+                  <a href="#support-queries" onClick={(e) => { e.preventDefault(); navigateTo('support-queries'); }}>
+                    📩 Support &amp; Queries
+                  </a>
                   {currentUser.role === 'ADMIN' && (
                     <a href="#admin" onClick={(e) => { e.preventDefault(); navigateTo('admin-dashboard'); }}>
                       ⚙️ Admin Dashboard

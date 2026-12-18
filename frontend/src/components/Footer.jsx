@@ -31,8 +31,8 @@ export default function Footer({ onCategoryClick, navigateTo }) {
           <ul>
             <li><a href="#orders" onClick={(e) => { e.preventDefault(); navigateTo('orders'); }}>Track Orders</a></li>
             <li><a href="#shipping" onClick={(e) => { e.preventDefault(); alert('Free standard shipping on all orders above ₹1,999!'); }}>Shipping & Delivery</a></li>
-            <li><a href="#support" onClick={(e) => { e.preventDefault(); alert('Reach our customer care team at support@shopkart.com'); }}>Contact Support</a></li>
-            <li><a href="#admin" onClick={(e) => { e.preventDefault(); navigateTo('admin-login'); }}>Admin Portal</a></li>
+            <li><a href="#security" onClick={(e) => { e.preventDefault(); navigateTo('security'); }}>Account Security</a></li>
+            <li><a href="#support-queries" onClick={(e) => { e.preventDefault(); navigateTo('support-queries'); }}>Support &amp; Queries</a></li>
           </ul>
         </div>
       </div>
@@ -43,6 +43,7 @@ export default function Footer({ onCategoryClick, navigateTo }) {
           <div className="footer-legal">
             <a href="#privacy" onClick={(e) => e.preventDefault()}>Privacy Policy</a>
             <a href="#terms" onClick={(e) => e.preventDefault()}>Terms of Service</a>
+            <a href="#settings" onClick={(e) => { e.preventDefault(); navigateTo('admin-login'); }}>Settings</a>
           </div>
         </div>
       </div>

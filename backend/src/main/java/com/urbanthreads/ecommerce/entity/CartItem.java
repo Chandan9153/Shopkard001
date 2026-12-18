@@ -3,7 +3,13 @@ package com.urbanthreads.ecommerce.entity;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "cart_items")
+@Table(
+    name = "cart_items",
+    indexes = {
+        @Index(name = "idx_cart_items_user", columnList = "user_id"),
+        @Index(name = "idx_cart_items_product", columnList = "product_id")
+    }
+)
 public class CartItem {
 
     @Id

@@ -103,6 +103,12 @@ export default function ProductDetailPage({
   const [selectedSize, setSelectedSize] = useState('M');
   const [quantity, setQuantity] = useState(1);
   const [showSizeChart, setShowSizeChart] = useState(false);
+  const [openAccordions, setOpenAccordions] = useState({
+    delivery: true,
+    highlights: true,
+    details: false,
+    reviews: true,
+  });
   const [toast, setToast] = useState(null);
   const [copiedCode, setCopiedCode] = useState('');
   const [shareCopied, setShareCopied] = useState(false);
@@ -324,8 +330,11 @@ export default function ProductDetailPage({
 
   const handleCopyCoupon = (code) => {
     navigator.clipboard?.writeText(code).catch(() => {});
+    try {
+      localStorage.setItem('shopkart_preferred_coupon', code);
+    } catch {}
     setCopiedCode(code);
-    showToast(`Coupon code "${code}" copied! Apply at checkout.`);
+    showToast(`Coupon "${code}" selected & copied! It will auto-apply in your Cart/Checkout.`);
     setTimeout(() => setCopiedCode(''), 2500);
   };
 
@@ -453,251 +462,132 @@ export default function ProductDetailPage({
         </div>
       </div>
 
-      {/* Main 3-Column Flipkart + Amazon Product Card */}
+      {/* Lookbook 2-Column Photo Grid + Flipkart-Style Interactive Right Panel */}
       <div className="pdp-page-surface">
-        <div className="pdp-amazon-grid">
-          {/* LEFT COLUMN: Sticky Multi-Angle Gallery + Hover Zoom + Twin Flipkart CTA */}
-          <div className="pdp-left-sticky">
-            <div className="pdp-gallery">
-              <div className="pdp-thumbnails">
-                {images.map((imgUrl, idx) => (
-                  <div
-                    key={idx}
-                    className={`pdp-thumb-item ${selectedImageIndex === idx ? 'active' : ''}`}
-                    onMouseEnter={() => setSelectedImageIndex(idx)}
-                    onClick={() => setSelectedImageIndex(idx)}
-                    title={ANGLE_LABELS[idx] || `View ${idx + 1}`}
-                  >
-                    <img
-                      src={imgUrl}
-                      alt={ANGLE_LABELS[idx] || `View ${idx + 1}`}
-                      onError={handleImageError}
-                    />
-                    <span className="pdp-thumb-caption">
-                      {ANGLE_LABELS[idx] || `View ${idx + 1}`}
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              <div
-                className="pdp-main-image-wrap pdp-zoom-stage"
-                onMouseEnter={() => setZoomActive(true)}
-                onMouseLeave={() => setZoomActive(false)}
-                onMouseMove={handleMainImageMouseMove}
-                onClick={() => setLightboxOpen(true)}
-                title="Hover to zoom • Click for fullscreen view"
-              >
-                <img
-                  src={images[selectedImageIndex] || images[0]}
-                  alt={`${product.name} - ${ANGLE_LABELS[selectedImageIndex] || 'Angle'}`}
-                  className="pdp-main-image pdp-zoom-img"
-                  style={
-                    zoomActive
-                      ? {
-                          transform: 'scale(1.85)',
-                          transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%`,
-                        }
-                      : undefined
-                  }
-                  onError={handleImageError}
-                />
-
-                {images.length > 1 && (
-                  <>
-                    <button
-                      type="button"
-                      className="pdp-arrow-btn pdp-arrow-left"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedImageIndex((prev) => (prev - 1 + images.length) % images.length);
-                      }}
-                      title="Previous Photo"
-                    >
-                      &#10094;
-                    </button>
-                    <button
-                      type="button"
-                      className="pdp-arrow-btn pdp-arrow-right"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedImageIndex((prev) => (prev + 1) % images.length);
-                      }}
-                      title="Next Photo"
-                    >
-                      &#10095;
-                    </button>
-                  </>
-                )}
-
-                <div className="pdp-active-angle-badge">
-                  📷 {ANGLE_LABELS[selectedImageIndex] || `View ${selectedImageIndex + 1}`} ({selectedImageIndex + 1}/{images.length})
+        <div className="pdp-fk-two-col-shell">
+          {/* LEFT: 2-Column Editorial Photo Grid */}
+          <div className="pdp-fk-left-col">
+            <div className="pdp-fk-photo-grid">
+              {images.slice(0, 4).map((imgUrl, idx) => (
+                <div
+                  key={idx}
+                  className="pdp-fk-photo-tile"
+                  onClick={() => {
+                    setSelectedImageIndex(idx);
+                    setLightboxOpen(true);
+                  }}
+                  title={ANGLE_LABELS[idx] || `View photo ${idx + 1}`}
+                >
+                  <img
+                    src={imgUrl}
+                    alt={`${product.name} - ${ANGLE_LABELS[idx] || `Angle ${idx + 1}`}`}
+                    onError={handleImageError}
+                  />
+                  {idx === 1 && (
+                    <div className="pdp-fk-floating-icons" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        className={`pdp-fk-float-btn ${wishlisted ? 'wishlisted' : ''}`}
+                        title={wishlisted ? 'Remove from Wishlist' : 'Save to Wishlist'}
+                        onClick={handleWishlistAction}
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          width="18"
+                          height="18"
+                          fill={wishlisted ? '#ef4444' : 'none'}
+                          stroke={wishlisted ? '#ef4444' : '#374151'}
+                          strokeWidth="2"
+                        >
+                          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+                        </svg>
+                      </button>
+                      <button
+                        type="button"
+                        className="pdp-fk-float-btn"
+                        title="Share product link"
+                        onClick={handleShareProduct}
+                      >
+                        ↗
+                      </button>
+                    </div>
+                  )}
+                  {idx === 0 && discountPercent > 0 && (
+                    <span className="pdp-fk-tile-badge">{discountPercent}% OFF</span>
+                  )}
                 </div>
+              ))}
 
-                <span className="pdp-category-tag">{product.categoryName}</span>
+              {images.length > 4 && (
+                <div
+                  className="pdp-fk-photo-tile pdp-fk-more-tile"
+                  onClick={() => {
+                    setSelectedImageIndex(4);
+                    setLightboxOpen(true);
+                  }}
+                  title="View all photos"
+                >
+                  <img
+                    src={images[4]}
+                    alt={`${product.name} - More angles`}
+                    onError={handleImageError}
+                  />
+                  <div className="pdp-fk-more-overlay">+{images.length - 4}</div>
+                </div>
+              )}
 
-                <button
-                  type="button"
-                  className={`wishlist-heart-btn pdp-heart-overlay ${wishlisted ? 'wishlisted' : ''}`}
-                  title={wishlisted ? 'Remove from Wishlist' : 'Save to Wishlist'}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleWishlistAction();
+              {images.length === 1 && (
+                <div
+                  className="pdp-fk-photo-tile pdp-fk-single-fallback"
+                  onClick={() => {
+                    setSelectedImageIndex(0);
+                    setLightboxOpen(true);
                   }}
                 >
-                  <svg
-                    viewBox="0 0 24 24"
-                    width="20"
-                    height="20"
-                    fill={wishlisted ? '#ef4444' : 'none'}
-                    stroke={wishlisted ? '#ef4444' : '#374151'}
-                    strokeWidth="2"
-                  >
-                    <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
-                  </svg>
-                </button>
-
-                <div className="pdp-zoom-hint">
-                  🔍 {zoomActive ? 'Click for Fullscreen' : 'Hover to Zoom • Click to Expand'}
+                  <img src={images[0]} alt={product.name} onError={handleImageError} />
+                  <div className="pdp-fk-floating-icons" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      type="button"
+                      className={`pdp-fk-float-btn ${wishlisted ? 'wishlisted' : ''}`}
+                      onClick={handleWishlistAction}
+                    >
+                      {wishlisted ? '❤️' : '🤍'}
+                    </button>
+                    <button type="button" className="pdp-fk-float-btn" onClick={handleShareProduct}>
+                      ↗
+                    </button>
+                  </div>
                 </div>
-              </div>
-            </div>
-
-            {/* Flipkart-style Twin Action Buttons pinned directly beneath Gallery */}
-            <div className="pdp-flipkart-cta-bar">
-              <button
-                type="button"
-                className="btn pdp-flipkart-cart-btn"
-                onClick={handleAddToCartAction}
-                disabled={product.stock <= 0}
-              >
-                🛒 ADD TO CART
-              </button>
-              <button
-                type="button"
-                className="btn pdp-flipkart-buy-btn"
-                onClick={handleBuyNowAction}
-                disabled={product.stock <= 0}
-              >
-                ⚡ BUY NOW
-              </button>
+              )}
             </div>
           </div>
 
-          {/* CENTER COLUMN: Title, Ratings, Price, Offers, Sizes, Delivery PIN & Specs */}
-          <div className="pdp-info">
-            <div className="pdp-brand-strip">
-              <span className="pdp-brand-tag">SHOPKART ORIGINAL</span>
-              <span className="pdp-assured-badge">🛡️ ShopKart Assured</span>
-            </div>
-
-            <h1 className="pdp-title">{product.name}</h1>
-
-            <p className="pdp-subtitle-desc">{product.description}</p>
-
-            {/* Rating & Jump Links */}
-            <div className="pdp-rating-row">
-              {hasRating && (
-                <>
+          {/* RIGHT: Select Size -> Title -> Deal Box -> Accordions -> Sticky Buy Bar */}
+          <div className="pdp-fk-right-col">
+            {/* 1. Select Size + Size Chart */}
+            <div className="pdp-fk-block">
+              <div className="pdp-fk-size-head">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                  <strong>Select Size</strong>
                   <button
                     type="button"
-                    className="pdp-rating-badge"
-                    onClick={() => scrollToSection(reviewsRef)}
+                    className="pdp-fk-link-btn"
+                    onClick={() => setShowSizeChart((prev) => !prev)}
                   >
-                    <span>★</span> {liveRating.toFixed(1)}
+                    Size Chart
                   </button>
-                  <button
-                    type="button"
-                    className="pdp-review-count-btn"
-                    onClick={() => scrollToSection(reviewsRef)}
-                  >
-                    {liveReviewCount.toLocaleString()} Ratings & Verified Reviews
-                  </button>
-                </>
-              )}
-              <button
-                type="button"
-                className="pdp-jump-pill"
-                onClick={() => scrollToSection(similarRef)}
-              >
-                ✨ Similar Styles ({similarProducts.length})
-              </button>
-            </div>
-
-            <hr className="pdp-divider" />
-
-            {/* Flipkart / Amazon Pricing Block */}
-            <div className="pdp-price-box">
-              <div className="pdp-special-label">Special Price</div>
-              <div className="pdp-price-inline">
-                <span className="pdp-current-price">₹{sellingPrice.toFixed(2)}</span>
-                {hasMrp && (
-                  <span className="pdp-mrp-price">
-                    M.R.P.: <del>₹{originalPrice.toFixed(2)}</del>
-                  </span>
-                )}
-                {discountPercent > 0 && (
-                  <span className="pdp-discount-badge">{discountPercent}% OFF</span>
-                )}
-              </div>
-              {hasMrp && (
-                <div className="pdp-savings">
-                  You Save ₹{(originalPrice - sellingPrice).toFixed(2)} • Inclusive of all taxes
                 </div>
-              )}
-            </div>
-
-            {/* Available Offers (Flipkart / Amazon style) */}
-            <div className="pdp-offers-box">
-              <div className="pdp-offers-title">Available Offers</div>
-              <ul className="pdp-offers-list">
-                <li>
-                  <span className="offer-tag">🏷️ Partner Offer</span>
-                  <span>
-                    Flat <b>10% OFF</b> on your first ShopKart order with code <code>FIRST10</code>
-                  </span>
-                  <button
-                    type="button"
-                    className="offer-copy-btn"
-                    onClick={() => handleCopyCoupon('FIRST10')}
-                  >
-                    {copiedCode === 'FIRST10' ? 'Copied' : 'Copy'}
-                  </button>
-                </li>
-                <li>
-                  <span className="offer-tag">💳 Bank & UPI</span>
-                  <span>Zero convenience fee on UPI, Cards & NetBanking via Razorpay</span>
-                </li>
-                <li>
-                  <span className="offer-tag">🚚 Free Shipping</span>
-                  <span>Free Express Delivery on orders of ₹999 or above</span>
-                </li>
-              </ul>
-            </div>
-
-            {/* Size Selector + Interactive Size Chart */}
-            <div className="pdp-size-section">
-              <div className="pdp-size-header">
-                <div>
-                  <strong>Size:</strong>{' '}
-                  <span className="pdp-size-selected-label">
-                    <b>{selectedSize}</b>
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  className="pdp-size-chart-toggle"
-                  onClick={() => setShowSizeChart((prev) => !prev)}
-                >
-                  📏 {showSizeChart ? 'Hide Size Chart' : 'Size Chart'}
-                </button>
+                <span style={{ fontSize: '0.78rem', color: '#6b7280' }}>
+                  Selected: <b style={{ color: '#111827' }}>{selectedSize}</b>
+                </span>
               </div>
-              <div className="pdp-size-options">
+
+              <div className="pdp-fk-size-chips">
                 {(product.sizes || ['XS', 'S', 'M', 'L', 'XL', 'XXL']).map((sz) => (
                   <button
                     key={sz}
                     type="button"
-                    className={`size-btn ${selectedSize === sz ? 'selected' : ''}`}
+                    className={`pdp-fk-size-chip ${selectedSize === sz ? 'selected' : ''}`}
                     onClick={() => setSelectedSize(sz)}
                   >
                     {sz}
@@ -706,10 +596,10 @@ export default function ProductDetailPage({
               </div>
 
               {showSizeChart && (
-                <div className="pdp-size-chart-panel">
+                <div className="pdp-size-chart-panel" style={{ marginTop: '0.75rem' }}>
                   <div className="pdp-size-chart-head">
-                    <strong>ShopKart Fit Guide ({product.categoryName})</strong>
-                    <span>Measurements in inches (garment fit)</span>
+                    <strong>Fit Guide ({product.categoryName})</strong>
+                    <span>Inches</span>
                   </div>
                   <table className="pdp-size-chart-table">
                     <thead>
@@ -739,239 +629,351 @@ export default function ProductDetailPage({
               )}
             </div>
 
-            {/* Product-Page PIN Code Delivery Availability Check */}
-            <div className="pdp-pincode-box">
-              <div className="pdp-pincode-header">
-                <strong>📍 Deliver to — Check PIN Code Availability</strong>
-              </div>
-              <div className="pdp-pincode-row">
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={6}
-                  className="form-control"
-                  placeholder="Enter 6-digit PIN code (e.g. 560001)"
-                  value={pinCheckInput}
-                  onChange={async (e) => {
-                    const cleanPin = e.target.value.replace(/\D/g, '').slice(0, 6);
-                    setPinCheckInput(cleanPin);
-                    setSelectedDeliveryArea('');
-                    if (cleanPin.length === 6) {
-                      const res = await runDeliveryLookup(cleanPin, { force: true });
-                      if (res?.status === 'SUCCESS' && res.areas?.length > 0) {
-                        setSelectedDeliveryArea(res.areas[0]);
-                      }
-                    } else {
-                      resetDeliveryLookup();
-                    }
-                  }}
-                />
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  style={{ padding: '0.45rem 0.95rem', fontSize: '0.84rem', whiteSpace: 'nowrap' }}
-                  disabled={pinChecking || pinCheckInput.length !== 6}
-                  onClick={async () => {
-                    const res = await runDeliveryLookup(pinCheckInput, { force: true });
-                    if (res?.status === 'SUCCESS' && res.areas?.length > 0) {
-                      setSelectedDeliveryArea(res.areas[0]);
-                    }
-                  }}
-                >
-                  {pinChecking ? 'Checking...' : 'Check'}
-                </button>
+            {/* 2. Title + Hashtags + Deal Badge + Price */}
+            <div className="pdp-fk-block">
+              <h1 className="pdp-fk-title">{product.name}</h1>
+              <div className="pdp-fk-hashtags">
+                <span className="pdp-fk-trend-tag">trendy</span>
+                <span>#{(product.categoryName || 'Style').replace(/\s+/g, '')}</span>
+                <span>›</span>
+                <span>#{product.stock > 0 ? 'NewSeason2026' : 'SoldOut'}</span>
               </div>
 
-              {pinChecking && <div className="pin-status-text loading">Finding your area...</div>}
-              {!pinChecking && deliveryPinError && (
-                <div className="pin-status-text error">{deliveryPinError}</div>
+              {discountPercent > 0 && (
+                <div className="pdp-fk-sale-pill">Top Discount of the Sale</div>
               )}
-              {!pinChecking && !deliveryPinError && deliveryLookupFallback && (
-                <div className="pin-status-text manual">
-                  ⚠️ {deliveryPinInfo} Delivery & manual address entry remain available at checkout.
-                </div>
-              )}
-              {!pinChecking && deliveryLookupResult?.status === 'SUCCESS' && (
-                <div className="pdp-pincode-result">
-                  <div style={{ color: '#065f46', fontWeight: 600, fontSize: '0.85rem' }}>
-                    ✓ Delivering to {deliveryLookupResult.district}, {deliveryLookupResult.state} (
-                    {deliveryLookupResult.country || 'India'}) - {deliveryLookupResult.pinCode}
+
+              <div className="pdp-fk-price-line">
+                {discountPercent > 0 && (
+                  <span className="pdp-fk-down-pct">↓{discountPercent}%</span>
+                )}
+                {hasMrp && <del className="pdp-fk-mrp">{originalPrice.toLocaleString('en-IN')}</del>}
+                <strong className="pdp-fk-final-price">₹{sellingPrice.toLocaleString('en-IN')}</strong>
+                <span className="pdp-fk-stock-inline">
+                  {product.stock > 0 ? `• ${product.stock} in stock` : '• Out of Stock'}
+                </span>
+              </div>
+            </div>
+
+            {/* 3. Blue WOW Deal Offer Banner (Tiered ₹500 -> 10%, ₹1000 -> 15%, ₹2000 -> 20%) */}
+            {(() => {
+              const orderSubtotal = sellingPrice * quantity;
+              const bestTier =
+                orderSubtotal >= 2000
+                  ? { code: 'ORDER20', pct: 20, min: 2000 }
+                  : orderSubtotal >= 1000
+                  ? { code: 'ORDER15', pct: 15, min: 1000 }
+                  : orderSubtotal >= 500
+                  ? { code: 'ORDER10', pct: 10, min: 500 }
+                  : null;
+              const discountedTotal = bestTier
+                ? Math.max(1, Math.round(orderSubtotal * (1 - bestTier.pct / 100)))
+                : Math.round(orderSubtotal);
+              const wowTiers = [
+                { code: 'ORDER10', pct: 10, min: 500, label: 'Orders ₹500+' },
+                { code: 'ORDER15', pct: 15, min: 1000, label: 'Orders ₹1,000+' },
+                { code: 'ORDER20', pct: 20, min: 2000, label: 'Orders ₹2,000+' },
+              ];
+              return (
+                <div className="pdp-wow-deal-card">
+                  <div className="pdp-wow-header">
+                    <span className="pdp-wow-badge">WOW! DEAL</span>
+                    <span>Apply offers for maximum savings</span>
                   </div>
-                  {deliveryAreas.length > 1 && (
-                    <div style={{ marginTop: '0.45rem' }}>
-                      <select
-                        className="form-control"
-                        style={{ padding: '0.35rem 0.6rem', fontSize: '0.82rem' }}
-                        value={selectedDeliveryArea || deliveryAreas[0]}
-                        onChange={(e) => setSelectedDeliveryArea(e.target.value)}
-                      >
-                        {deliveryAreas.map((areaName) => (
-                          <option key={areaName} value={areaName}>
-                            Area: {areaName}
-                          </option>
-                        ))}
-                      </select>
+                  <div className="pdp-wow-body">
+                    <div className="pdp-wow-buy-at">
+                      {bestTier ? (
+                        <>
+                          Buy at <strong>₹{discountedTotal.toLocaleString('en-IN')}</strong>{' '}
+                          <span style={{ fontSize: '0.8rem', color: '#059669', fontWeight: 700 }}>
+                            ({bestTier.pct}% OFF with {bestTier.code})
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          Add ₹{Math.max(1, Math.ceil(500 - orderSubtotal)).toLocaleString('en-IN')} more for{' '}
+                          <strong>10% OFF (ORDER10)</strong>
+                        </>
+                      )}
                     </div>
-                  )}
-                  <div style={{ fontSize: '0.8rem', color: '#374151', marginTop: '0.35rem' }}>
-                    Estimated Delivery by <b>{estDeliveryDate}</b> • Cash on Delivery available
+                    <div className="pdp-wow-sublabel">Tiered Order Coupons (auto-applies when added to cart)</div>
+                    <div className="pdp-wow-offers-grid">
+                      {wowTiers.map((tier) => {
+                        const isBest = bestTier?.code === tier.code;
+                        const unlocked = orderSubtotal >= tier.min;
+                        return (
+                          <div
+                            key={tier.code}
+                            className={`pdp-wow-offer-tile ${isBest ? 'best' : ''}`}
+                          >
+                            {isBest && <span className="pdp-wow-best-tag">Best value for you</span>}
+                            <div className="pdp-wow-offer-row">
+                              <div>
+                                <strong>{tier.pct}% off</strong>
+                                <div className="pdp-wow-offer-muted">
+                                  {tier.label} • <b>{tier.code}</b>
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                className={`pdp-wow-apply-btn ${unlocked ? '' : 'muted'}`}
+                                onClick={() => handleCopyCoupon(tier.code)}
+                              >
+                                {copiedCode === tier.code ? 'Applied ✓' : 'Apply'}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
-              )}
-            </div>
+              );
+            })()}
 
-            {/* Service & Seller Trust Badges */}
-            <div className="pdp-trust-grid">
-              <div className="trust-item">
-                <span className="trust-icon">⚡</span>
-                <div>
-                  <strong>Express Delivery</strong>
-                  <p>Delivered in 2–4 business days</p>
-                </div>
-              </div>
-              <div className="trust-item">
-                <span className="trust-icon">🔄</span>
-                <div>
-                  <strong>7 Days Replacement</strong>
-                  <p>Easy doorstep return & exchange</p>
-                </div>
-              </div>
-              <div className="trust-item">
-                <span className="trust-icon">💵</span>
-                <div>
-                  <strong>Pay on Delivery</strong>
-                  <p>COD, UPI & Card options</p>
-                </div>
-              </div>
-            </div>
-
-            {/* Product Highlights */}
-            {product.highlights && product.highlights.length > 0 && (
-              <div className="pdp-specs-box">
-                <h4>About this item</h4>
-                <ul>
-                  {product.highlights.map((h, i) => (
-                    <li key={i}>{h}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {/* Specifications Table */}
-            {product.specifications && (
-              <div className="pdp-specs-box">
-                <h4>Product Specifications</h4>
-                <table className="pdp-specs-table">
-                  <tbody>
-                    {Object.entries(product.specifications).map(([key, val]) => (
-                      <tr key={key}>
-                        <td className="spec-label">{key}</td>
-                        <td className="spec-value">{val}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
-          {/* RIGHT COLUMN: Amazon-Style Sticky Buy Box */}
-          <aside className="pdp-buy-box">
-            <div className="pdp-buybox-price">₹{(sellingPrice * quantity).toFixed(2)}</div>
-            <div className="pdp-buybox-delivery">
-              {deliveryChargeFree ? (
-                <span>
-                  <strong style={{ color: '#047857' }}>FREE delivery</strong> by{' '}
-                  <b>{estDeliveryDate}</b>
-                </span>
-              ) : (
-                <span>
-                  Delivery <b>₹79</b> by <b>{estDeliveryDate}</b> (Free over ₹999)
-                </span>
-              )}
-            </div>
-
-            {deliveryLookupResult?.status === 'SUCCESS' && (
-              <div className="pdp-buybox-pin">
-                📍 Deliver to {deliveryLookupResult.district} - {deliveryLookupResult.pinCode}
-              </div>
-            )}
-
-            <div className="pdp-buybox-stock">
-              {product.stock > 10 ? (
-                <span className="in-stock-label">In Stock ({product.stock} available)</span>
-              ) : product.stock > 0 ? (
-                <span className="low-stock-label">
-                  Hurry! Only {product.stock} left in stock
-                </span>
-              ) : (
-                <span className="out-of-stock-label">Currently Out of Stock</span>
-              )}
-            </div>
-
-            <div className="pdp-buybox-meta-row">
-              <span>Selected Size:</span>
-              <strong>{selectedSize}</strong>
-            </div>
-
-            <div className="pdp-buybox-qty">
-              <label htmlFor="pdp-qty-select">Quantity:</label>
-              <select
-                id="pdp-qty-select"
-                className="form-control"
-                value={quantity}
-                disabled={product.stock <= 0}
-                onChange={(e) => setQuantity(Number(e.target.value))}
-              >
-                {Array.from({ length: maxBuyQty }, (_, i) => i + 1).map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="pdp-buybox-actions">
+            {/* 4. Delivery Details Accordion (includes live PIN lookup) */}
+            <div className="pdp-fk-accordion">
               <button
                 type="button"
-                className="btn pdp-amazon-cart-btn"
+                className="pdp-fk-acc-head"
+                onClick={() => setOpenAccordions((p) => ({ ...p, delivery: !p.delivery }))}
+              >
+                <strong>Delivery details</strong>
+                <span>{openAccordions.delivery ? '⌃' : '⌄'}</span>
+              </button>
+              {openAccordions.delivery && (
+                <div className="pdp-fk-acc-body">
+                  <div className="pdp-fk-pin-check-wrap">
+                    <div className="pdp-fk-deliv-row">
+                      <span>📍</span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        className="pdp-fk-pin-input"
+                        placeholder="Enter 6-digit PIN code (e.g. 560001)"
+                        value={pinCheckInput}
+                        onChange={async (e) => {
+                          const cleanPin = e.target.value.replace(/\D/g, '').slice(0, 6);
+                          setPinCheckInput(cleanPin);
+                          setSelectedDeliveryArea('');
+                          if (cleanPin.length === 6) {
+                            const res = await runDeliveryLookup(cleanPin, { force: true });
+                            if (res?.status === 'SUCCESS' && res.areas?.length > 0) {
+                              setSelectedDeliveryArea(res.areas[0]);
+                            }
+                          } else {
+                            resetDeliveryLookup();
+                          }
+                        }}
+                      />
+                      <button
+                        type="button"
+                        className="pdp-fk-link-btn"
+                        disabled={pinChecking || pinCheckInput.length !== 6}
+                        onClick={async () => {
+                          const res = await runDeliveryLookup(pinCheckInput, { force: true });
+                          if (res?.status === 'SUCCESS' && res.areas?.length > 0) {
+                            setSelectedDeliveryArea(res.areas[0]);
+                          }
+                        }}
+                      >
+                        {pinChecking ? 'Checking...' : 'Check'}
+                      </button>
+                    </div>
+                    {pinChecking && <div className="pin-status-text loading">Finding your area...</div>}
+                    {!pinChecking && deliveryPinError && (
+                      <div className="pin-status-text error">{deliveryPinError}</div>
+                    )}
+                    {!pinChecking && !deliveryPinError && deliveryLookupFallback && (
+                      <div className="pin-status-text manual">
+                        ⚠️ {deliveryPinInfo} Manual address entry works at checkout.
+                      </div>
+                    )}
+                    {!pinChecking && deliveryLookupResult?.status === 'SUCCESS' && (
+                      <div style={{ fontSize: '0.8rem', color: '#065f46', fontWeight: 600, marginTop: '0.35rem' }}>
+                        ✓ Delivering to {deliveryLookupResult.district}, {deliveryLookupResult.state} - {deliveryLookupResult.pinCode}
+                        {deliveryAreas.length > 1 && (
+                          <select
+                            className="form-control"
+                            style={{ marginTop: '0.35rem', padding: '0.28rem 0.5rem', fontSize: '0.78rem' }}
+                            value={selectedDeliveryArea || deliveryAreas[0]}
+                            onChange={(e) => setSelectedDeliveryArea(e.target.value)}
+                          >
+                            {deliveryAreas.map((areaName) => (
+                              <option key={areaName} value={areaName}>
+                                Area: {areaName}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="pdp-fk-deliv-row">
+                    <span>🚚</span>
+                    <div>
+                      <div>
+                        <strong>Delivery by {estDeliveryDate}</strong>
+                      </div>
+                      <div style={{ fontSize: '0.76rem', color: '#b45309', fontWeight: 600 }}>
+                        {deliveryChargeFree ? 'FREE Express Delivery' : 'Free delivery on orders ₹999+'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="pdp-fk-deliv-row">
+                    <span>🏪</span>
+                    <div>
+                      <div>
+                        Sold by <strong>ShopKart Verified Apparel</strong>
+                      </div>
+                      <div style={{ fontSize: '0.76rem', color: '#6b7280' }}>
+                        {liveRating ? `${liveRating.toFixed(1)}★` : '4.6★'} • 100% Original Products
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="pdp-fk-trust-pills">
+                    <span>🔄 7-Day Return</span>
+                    <span>💵 Cash on Delivery</span>
+                    <span>🛡️ Assured Quality</span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 5. Product Highlights Accordion (2-Column Specs Grid) */}
+            <div className="pdp-fk-accordion">
+              <button
+                type="button"
+                className="pdp-fk-acc-head"
+                onClick={() => setOpenAccordions((p) => ({ ...p, highlights: !p.highlights }))}
+              >
+                <strong>Product highlights</strong>
+                <span>{openAccordions.highlights ? '⌃' : '⌄'}</span>
+              </button>
+              {openAccordions.highlights && (
+                <div className="pdp-fk-acc-body">
+                  {product.specifications ? (
+                    <div className="pdp-fk-specs-2col">
+                      {Object.entries(product.specifications).map(([key, val]) => (
+                        <div key={key} className="pdp-fk-spec-cell">
+                          <span className="pdp-fk-spec-k">{key}</span>
+                          <strong className="pdp-fk-spec-v">{val}</strong>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p style={{ margin: 0, fontSize: '0.84rem', color: '#4b5563' }}>{product.description}</p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* 6. All Details Accordion */}
+            <div className="pdp-fk-accordion">
+              <button
+                type="button"
+                className="pdp-fk-acc-head"
+                onClick={() => setOpenAccordions((p) => ({ ...p, details: !p.details }))}
+              >
+                <div>
+                  <strong>All details</strong>
+                  <div style={{ fontSize: '0.74rem', color: '#6b7280', fontWeight: 400 }}>
+                    Features, description, quantity &amp; more
+                  </div>
+                </div>
+                <span>{openAccordions.details ? '⌃' : '⌄'}</span>
+              </button>
+              {openAccordions.details && (
+                <div className="pdp-fk-acc-body">
+                  <p style={{ margin: '0 0 0.65rem', fontSize: '0.85rem', color: '#374151', lineHeight: 1.5 }}>
+                    {product.description}
+                  </p>
+                  {product.highlights && product.highlights.length > 0 && (
+                    <ul style={{ margin: '0 0 0.75rem', paddingLeft: '1.15rem', fontSize: '0.83rem', color: '#4b5563' }}>
+                      {product.highlights.map((h, i) => (
+                        <li key={i} style={{ marginBottom: '0.25rem' }}>{h}</li>
+                      ))}
+                    </ul>
+                  )}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                    <label htmlFor="pdp-qty-select" style={{ fontSize: '0.84rem', fontWeight: 700 }}>
+                      Quantity:
+                    </label>
+                    <select
+                      id="pdp-qty-select"
+                      className="form-control"
+                      style={{ width: '90px', padding: '0.32rem 0.55rem' }}
+                      value={quantity}
+                      disabled={product.stock <= 0}
+                      onChange={(e) => setQuantity(Number(e.target.value))}
+                    >
+                      {Array.from({ length: maxBuyQty }, (_, i) => i + 1).map((n) => (
+                        <option key={n} value={n}>{n}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 7. Compact Ratings & Reviews Card inside Right Panel */}
+            <div className="pdp-fk-accordion">
+              <button
+                type="button"
+                className="pdp-fk-acc-head"
+                onClick={() => setOpenAccordions((p) => ({ ...p, reviews: !p.reviews }))}
+              >
+                <strong>Ratings and reviews</strong>
+                <span>{openAccordions.reviews ? '⌃' : '⌄'}</span>
+              </button>
+              {openAccordions.reviews && (
+                <div className="pdp-fk-acc-body">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+                    <span className="pdp-fk-big-rating">{(liveRating || 4.5).toFixed(1)} ★</span>
+                    <span style={{ background: '#ecfdf5', color: '#047857', fontWeight: 700, fontSize: '0.78rem', padding: '0.18rem 0.55rem', borderRadius: '999px' }}>
+                      {liveRating >= 4 ? 'Excellent' : 'Good'}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: '0.78rem', color: '#6b7280', marginTop: '0.3rem' }}>
+                    based on {liveReviewCount || 0} ratings by ✓ Verified Buyers
+                  </div>
+
+                  <div className="pdp-fk-review-pills">
+                    <button type="button" onClick={() => scrollToSection(reviewsRef)}>Style</button>
+                    <button type="button" onClick={() => scrollToSection(reviewsRef)}>Comfort</button>
+                    <button type="button" onClick={() => scrollToSection(reviewsRef)}>True to Specs</button>
+                    <button type="button" onClick={() => scrollToSection(reviewsRef)}>All Reviews ↓</button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 8. Pinned Bottom Twin CTA Bar (Add to cart | Buy at ₹price) */}
+            <div className="pdp-fk-sticky-bottom">
+              <button
+                type="button"
+                className="btn pdp-fk-cart-cta"
                 onClick={handleAddToCartAction}
                 disabled={product.stock <= 0}
               >
-                🛒 Add to Cart
+                Add to cart
               </button>
               <button
                 type="button"
-                className="btn pdp-amazon-buy-btn"
+                className="btn pdp-fk-buy-cta"
                 onClick={handleBuyNowAction}
                 disabled={product.stock <= 0}
               >
-                ⚡ Buy Now
-              </button>
-              <button
-                type="button"
-                className={`btn btn-outline pdp-wishlist-btn ${wishlisted ? 'wishlisted' : ''}`}
-                onClick={handleWishlistAction}
-              >
-                {wishlisted ? '❤️ Saved in Wishlist' : '🤍 Add to Wishlist'}
+                {product.stock <= 0
+                  ? 'Out of Stock'
+                  : `Buy at ₹${(sellingPrice * quantity).toLocaleString('en-IN')}`}
               </button>
             </div>
-
-            <div className="pdp-buybox-seller">
-              <div>
-                <span>Ships from</span>
-                <strong>ShopKart</strong>
-              </div>
-              <div>
-                <span>Sold by</span>
-                <strong>ShopKart Verified Apparel</strong>
-              </div>
-              <div>
-                <span>Payment</span>
-                <strong>Secure OTP & Razorpay / COD</strong>
-              </div>
-            </div>
-          </aside>
+          </div>
         </div>
 
         {/* FULL WIDTH SECTION 1: CUSTOMER RATINGS & REVIEWS */}

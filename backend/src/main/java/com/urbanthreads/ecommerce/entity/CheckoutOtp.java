@@ -4,7 +4,13 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "checkout_otps")
+@Table(
+    name = "otp_verifications",
+    indexes = {
+        @Index(name = "idx_otp_user_email", columnList = "user_id, email"),
+        @Index(name = "idx_otp_expires_at", columnList = "expires_at")
+    }
+)
 public class CheckoutOtp {
 
     @Id

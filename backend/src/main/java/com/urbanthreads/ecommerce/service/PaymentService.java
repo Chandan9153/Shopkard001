@@ -5,10 +5,13 @@ import com.urbanthreads.ecommerce.dto.CheckoutRequest;
 import com.urbanthreads.ecommerce.dto.CreatePaymentResponse;
 import com.urbanthreads.ecommerce.dto.VerifyPaymentRequest;
 import com.urbanthreads.ecommerce.entity.*;
+import com.urbanthreads.ecommerce.repository.AdminNotificationRepository;
 import com.urbanthreads.ecommerce.repository.CartItemRepository;
 import com.urbanthreads.ecommerce.repository.OrderItemRepository;
 import com.urbanthreads.ecommerce.repository.OrderRepository;
+import com.urbanthreads.ecommerce.repository.PaymentRepository;
 import com.urbanthreads.ecommerce.repository.ProductRepository;
+import com.urbanthreads.ecommerce.repository.StoreSettingsRepository;
 import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,6 +51,10 @@ public class PaymentService {
     private final PaymentSlipPdfService paymentSlipPdfService;
     private final EmailService emailService;
     private final AddressService addressService;
+    private final AdminNotificationRepository adminNotificationRepository;
+    private final StoreSettingsRepository storeSettingsRepository;
+    private final PaymentRepository paymentRepository;
+    private final ProductSizeService productSizeService;
 
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
@@ -72,7 +79,11 @@ public class PaymentService {
                           OtpService otpService,
                           PaymentSlipPdfService paymentSlipPdfService,
                           EmailService emailService,
-                          AddressService addressService) {
+                          AddressService addressService,
+                          AdminNotificationRepository adminNotificationRepository,
+                          StoreSettingsRepository storeSettingsRepository,
+                          PaymentRepository paymentRepository,
+                          ProductSizeService productSizeService) {
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
         this.cartItemRepository = cartItemRepository;
@@ -84,6 +95,10 @@ public class PaymentService {
         this.paymentSlipPdfService = paymentSlipPdfService;
         this.emailService = emailService;
         this.addressService = addressService;
+        this.adminNotificationRepository = adminNotificationRepository;
+        this.storeSettingsRepository = storeSettingsRepository;
+        this.paymentRepository = paymentRepository;
+        this.productSizeService = productSizeService;
     }
 
     public boolean isRealRazorpayConfigured() {
@@ -147,6 +162,8 @@ public class PaymentService {
         order.setSlipEmailStatus("PENDING");
         orderRepository.save(order);
 
+        recordPaymentEntry(order, user, "RAZORPAY", razorpayOrderId, null, pricing.finalTotal(), "PENDING", null);
+
         return new CreatePaymentResponse(razorpayOrderId, amountInPaise, "INR", keyId, storeName, !realKeys);
     }
 
@@ -200,6 +217,8 @@ public class PaymentService {
         order.setSlipEmailStatus("PENDING");
         orderRepository.save(order);
 
+        recordPaymentEntry(order, user, "COD", null, null, pricing.finalTotal(), "COD_PENDING", null);
+
         finalizePlacedOrder(user, order);
         sendSlipSafely(order);
 
@@ -230,6 +249,8 @@ public class PaymentService {
             order.setPaymentStatus("Paid");
             orderRepository.save(order);
 
+            updatePaymentRecord(order, user, request.getRazorpayPaymentId(), "PAID", null);
+
             finalizePlacedOrder(user, order);
             sendSlipSafely(order);
 
@@ -238,6 +259,7 @@ public class PaymentService {
             order.setStatus(OrderStatus.FAILED);
             order.setPaymentStatus("Failed");
             orderRepository.save(order);
+            updatePaymentRecord(order, user, request.getRazorpayPaymentId(), "FAILED", "Invalid payment signature");
             return null;
         }
     }
@@ -367,12 +389,16 @@ public class PaymentService {
 
         List<OrderItem> savedItems = new ArrayList<>();
         for (CartItem ci : cartItems) {
-            Product product = ci.getProduct();
-            if (ci.getQuantity() > product.getStock()) {
-                throw new IllegalArgumentException("Insufficient stock for " + product.getName());
+            Product product = productRepository.findById(ci.getProduct().getProductId())
+                    .orElseThrow(() -> new IllegalArgumentException("Product not found in catalog"));
+            if (ci.getQuantity() == null || ci.getQuantity() <= 0) {
+                throw new IllegalArgumentException("Invalid cart item quantity for " + product.getName());
             }
+
+            // Verify live DB price and deduct stock (product_sizes + products) atomically inside @Transactional
             BigDecimal priceAtPurchase = product.getPrice();
             BigDecimal lineTotal = priceAtPurchase.multiply(BigDecimal.valueOf(ci.getQuantity()));
+            productSizeService.deductStockForOrder(product, ci.getSize(), ci.getQuantity());
 
             OrderItem orderItem = new OrderItem(
                     order,
@@ -383,14 +409,85 @@ public class PaymentService {
                     lineTotal
             );
             savedItems.add(orderItemRepository.save(orderItem));
-
-            int remainingStock = Math.max(0, product.getStock() - ci.getQuantity());
-            product.setStock(remainingStock);
-            productRepository.save(product);
         }
         order.getOrderItems().clear();
         order.getOrderItems().addAll(savedItems);
         cartItemRepository.deleteByUser_UserId(user.getUserId());
+
+        recordAdminOrderNotificationSafely(user, order, savedItems.size());
+    }
+
+    private void recordPaymentEntry(Order order,
+                                    User user,
+                                    String method,
+                                    String razorpayOrderId,
+                                    String razorpayPaymentId,
+                                    BigDecimal amount,
+                                    String status,
+                                    String failureReason) {
+        Payment payment = new Payment();
+        payment.setOrder(order);
+        payment.setUser(user);
+        payment.setPaymentMethod(method);
+        payment.setRazorpayOrderId(razorpayOrderId);
+        payment.setRazorpayPaymentId(razorpayPaymentId);
+        payment.setAmount(amount);
+        payment.setCurrency("INR");
+        payment.setStatus(status);
+        payment.setFailureReason(failureReason);
+        paymentRepository.save(payment);
+    }
+
+    private void updatePaymentRecord(Order order, User user, String razorpayPaymentId, String status, String failureReason) {
+        Payment payment = paymentRepository.findFirstByOrder_OrderIdOrderByIdDesc(order.getOrderId())
+                .orElseGet(() -> {
+                    Payment created = new Payment();
+                    created.setOrder(order);
+                    created.setUser(user);
+                    created.setPaymentMethod(order.getPaymentMethod() != null ? order.getPaymentMethod() : "RAZORPAY");
+                    created.setRazorpayOrderId(order.getRazorpayOrderId());
+                    created.setAmount(order.getTotalAmount());
+                    created.setCurrency("INR");
+                    return created;
+                });
+        if (razorpayPaymentId != null && !razorpayPaymentId.isBlank()) {
+            payment.setRazorpayPaymentId(razorpayPaymentId);
+        }
+        payment.setStatus(status);
+        payment.setFailureReason(failureReason);
+        paymentRepository.save(payment);
+    }
+
+    private void recordAdminOrderNotificationSafely(User user, Order order, int itemCount) {
+        try {
+            AdminNotification notif = new AdminNotification();
+            notif.setOrderId(order.getOrderId());
+            notif.setCustomerUsername(user.getUsername());
+            notif.setCustomerEmail(order.getCustomerEmail() != null ? order.getCustomerEmail() : user.getEmail());
+            notif.setCustomerPhone(order.getShippingPhone());
+            notif.setTotalAmount(order.getTotalAmount());
+            notif.setPaymentMethod(order.getPaymentMethod() != null ? order.getPaymentMethod() : "RAZORPAY");
+            notif.setItemCount(itemCount);
+            notif.setTitle("New Order #" + order.getOrderId());
+            notif.setMessage(user.getUsername() + " ordered " + itemCount + " item(s) • Rs. "
+                    + order.getTotalAmount() + " (" + notif.getPaymentMethod() + ")");
+            notif.setReadByAdmin(false);
+            adminNotificationRepository.save(notif);
+        } catch (Exception ex) {
+            log.warn("Failed to record admin notification for order {}: {}", order.getOrderId(), ex.getMessage());
+        }
+
+        try {
+            String adminEmail = storeSettingsRepository.findById(1L)
+                    .map(StoreSettings::getSupportEmail)
+                    .filter(e -> e != null && !e.isBlank())
+                    .orElse(null);
+            if (adminEmail != null) {
+                emailService.sendAdminOrderAlertEmail(adminEmail, order, itemCount);
+            }
+        } catch (Exception ex) {
+            log.warn("Failed to send admin order alert email for order {}: {}", order.getOrderId(), emailService.sanitizeError(ex));
+        }
     }
 
     private String generateOrderId() {

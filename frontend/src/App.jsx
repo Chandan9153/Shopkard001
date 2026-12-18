@@ -11,6 +11,8 @@ import CartPage from './pages/CartPage';
 import WishlistPage from './pages/WishlistPage';
 import OrdersPage from './pages/OrdersPage';
 import AddressesPage from './pages/AddressesPage';
+import AccountSecurityPage from './pages/AccountSecurityPage';
+import SupportQueriesPage from './pages/SupportQueriesPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import AdminLoginPage from './pages/AdminLoginPage';
@@ -29,6 +31,7 @@ function AppContent() {
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedProductId, setSelectedProductId] = useState(initialHashProductId);
   const [selectedProductPreview, setSelectedProductPreview] = useState(null);
+  const [queryPrefill, setQueryPrefill] = useState(null);
 
   useEffect(() => {
     const onHashChange = () => {
@@ -122,8 +125,25 @@ function AppContent() {
             {currentRoute === 'wishlist' && (
               <WishlistPage navigateTo={navigateTo} onOpenProduct={handleOpenProduct} />
             )}
-            {currentRoute === 'orders' && <OrdersPage navigateTo={navigateTo} />}
+            {currentRoute === 'orders' && (
+              <OrdersPage
+                navigateTo={navigateTo}
+                onOpenProduct={handleOpenProduct}
+                onNeedHelp={(orderId) => {
+                  setQueryPrefill({ orderId, category: 'Order Issue' });
+                  navigateTo('support-queries');
+                }}
+              />
+            )}
             {currentRoute === 'addresses' && <AddressesPage navigateTo={navigateTo} />}
+            {currentRoute === 'security' && <AccountSecurityPage navigateTo={navigateTo} />}
+            {(currentRoute === 'support-queries' || currentRoute === 'security-support') && (
+              <SupportQueriesPage
+                navigateTo={navigateTo}
+                prefillQuery={queryPrefill}
+                onClearPrefill={() => setQueryPrefill(null)}
+              />
+            )}
             {currentRoute === 'login' && <LoginPage navigateTo={navigateTo} />}
             {currentRoute === 'register' && <RegisterPage navigateTo={navigateTo} />}
             {currentRoute === 'admin-login' && <AdminLoginPage navigateTo={navigateTo} />}

@@ -102,6 +102,17 @@ public class AdminController {
         }
     }
 
+    @PutMapping("/products/{productId}")
+    public ResponseEntity<?> updateProduct(@PathVariable Long productId,
+                                           @RequestBody Map<String, Object> payload,
+                                           Authentication auth) {
+        try {
+            return ResponseEntity.ok(adminService.updateProduct(productId, payload, actor(auth)));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", e.getMessage()));
+        }
+    }
+
     // ---------- Users & Customers ----------
 
     @GetMapping("/user/getbyid")
@@ -140,12 +151,17 @@ public class AdminController {
 
     @PostMapping("/customers/{userId}/reset-password")
     public ResponseEntity<?> resetCustomerPassword(@PathVariable Long userId,
-                                                   @RequestBody(required = false) Map<String, String> payload,
+                                                   @RequestBody(required = false) Map<String, Object> payload,
                                                    Authentication authentication) {
         try {
-            String newPassword = payload != null ? payload.get("newPassword") : null;
+            String newPassword = payload != null && payload.get("newPassword") != null
+                    ? String.valueOf(payload.get("newPassword"))
+                    : null;
+            boolean autoGenerate = payload != null && Boolean.TRUE.equals(payload.get("autoGenerate"));
+            boolean sendEmail = payload != null && Boolean.TRUE.equals(payload.get("sendEmail"));
             return ResponseEntity.ok(adminService.resetCustomerPassword(
-                    userId, newPassword, authentication != null ? authentication.getName() : "admin"));
+                    userId, newPassword, autoGenerate, sendEmail,
+                    authentication != null ? authentication.getName() : "admin"));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", e.getMessage()));
         }
@@ -156,6 +172,25 @@ public class AdminController {
     @GetMapping("/overview")
     public ResponseEntity<?> getDashboardOverview() {
         return ResponseEntity.ok(adminService.getDashboardOverview());
+    }
+
+    @GetMapping("/notifications")
+    public ResponseEntity<?> getAdminNotifications() {
+        return ResponseEntity.ok(adminService.getAdminNotifications());
+    }
+
+    @PutMapping("/notifications/{id}/read")
+    public ResponseEntity<?> markNotificationRead(@PathVariable Long id) {
+        try {
+            return ResponseEntity.ok(adminService.markNotificationRead(id));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @PutMapping("/notifications/read-all")
+    public ResponseEntity<?> markAllNotificationsRead() {
+        return ResponseEntity.ok(adminService.markAllNotificationsRead());
     }
 
     @GetMapping("/search")

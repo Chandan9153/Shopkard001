@@ -22,13 +22,16 @@ public class ProductService {
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
     private final ProductReviewRepository productReviewRepository;
+    private final ProductSizeService productSizeService;
 
     public ProductService(ProductRepository productRepository,
                           CategoryRepository categoryRepository,
-                          ProductReviewRepository productReviewRepository) {
+                          ProductReviewRepository productReviewRepository,
+                          ProductSizeService productSizeService) {
         this.productRepository = productRepository;
         this.categoryRepository = categoryRepository;
         this.productReviewRepository = productReviewRepository;
+        this.productSizeService = productSizeService;
     }
 
     @Transactional(readOnly = true)
@@ -124,7 +127,7 @@ public class ProductService {
         specifications.put("Country of Origin", "India");
         specifications.put("Warranty", "6 Months Quality Guarantee on Fabric & Stitching");
 
-        return new ProductResponse(
+        ProductResponse resp = new ProductResponse(
                 product.getProductId(),
                 product.getName(),
                 product.getDescription(),
@@ -139,5 +142,7 @@ public class ProductService {
                 highlights,
                 specifications
         );
+        resp.setSizeStock(productSizeService.getSizeStockMap(product));
+        return resp;
     }
 }

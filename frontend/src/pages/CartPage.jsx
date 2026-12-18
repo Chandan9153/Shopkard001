@@ -87,6 +87,20 @@ export default function CartPage({ navigateTo }) {
     });
   }, [currentUser, fetchCart, navigateTo]);
 
+  // Auto-apply preferred coupon selected from PDP WOW! Deal once cart items load
+  useEffect(() => {
+    if (!currentUser || !cart?.items?.length || appliedCoupon) return;
+    let preferred = '';
+    try {
+      preferred = localStorage.getItem('shopkart_preferred_coupon') || '';
+    } catch {}
+    if (!preferred) return;
+    try {
+      localStorage.removeItem('shopkart_preferred_coupon');
+    } catch {}
+    handleApplyCoupon(preferred);
+  }, [currentUser, cart?.items?.length]);
+
   // Re-validate applied coupon whenever cart subtotal changes
   useEffect(() => {
     if (!appliedCoupon || !cart?.items?.length) return;

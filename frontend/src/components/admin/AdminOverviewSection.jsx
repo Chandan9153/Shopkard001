@@ -8,16 +8,26 @@ export default function AdminOverviewSection({
   overviewLoading,
   overviewError,
   exportingFormat,
+  dashboardPeriod = 'all',
+  onChangeDashboardPeriod,
   onReload,
   onDownloadReport,
   onSelectTab,
   onOrderStatusChange,
   onOpenOrderDetail,
+  onOpenCustomerDetail,
   onOpenRestockModal,
 }) {
   const [chartView, setChartView] = useState('trend'); // 'trend' | 'bars'
   const [topProductsSearch, setTopProductsSearch] = useState('');
   const [topProductsCollapsed, setTopProductsCollapsed] = useState(false);
+  const [topProductsPeriod, setTopProductsPeriod] = useState(dashboardPeriod === 'all' ? 'day' : dashboardPeriod);
+  const [topProductsOrder, setTopProductsOrder] = useState('desc'); // 'desc' (Max->Min) | 'asc' (Min->Max)
+  const [showAllRecent, setShowAllRecent] = useState(false);
+
+  React.useEffect(() => {
+    setTopProductsPeriod(dashboardPeriod === 'all' ? 'day' : dashboardPeriod);
+  }, [dashboardPeriod]);
 
   const categoryEntries = Object.entries(overview.categoryDistribution || {});
   const totalCategoryStock = categoryEntries.reduce((acc, [, v]) => acc + Number(v || 0), 0);
@@ -53,22 +63,82 @@ export default function AdminOverviewSection({
     ? `${trendPoints[0].x},74 ${polylineStr} ${trendPoints[trendPoints.length - 1].x},74`
     : '';
 
-  const filteredTopProducts = (overview.rankedProducts || []).filter((p) =>
+  const periodProductList =
+    overview.rankedProductsByPeriod?.[topProductsPeriod] || overview.rankedProducts || [];
+  const orderedPeriodProducts =
+    topProductsOrder === 'asc' ? [...periodProductList].reverse() : periodProductList;
+  const filteredTopProducts = orderedPeriodProducts.filter((p) =>
     !topProductsSearch.trim()
     || p.name.toLowerCase().includes(topProductsSearch.toLowerCase())
     || (p.type || '').toLowerCase().includes(topProductsSearch.toLowerCase())
   );
+  const periodWinner = periodProductList.find((p) => Number(p.totalSales) > 0) || null;
+
+  const periodLabels = {
+    all: 'All Time',
+    day: 'Today (Day)',
+    month: 'This Month',
+    year: 'This Year',
+  };
+  const activePeriodLabel = periodLabels[dashboardPeriod] || 'All Time';
+  const activeKpi = overview.kpisByPeriod?.[dashboardPeriod] || {
+    totalSales: overview.totalSales,
+    totalOrders: overview.totalOrders,
+    averageOrderValue: overview.averageOrderValue,
+    uniqueCustomers: overview.totalCustomers,
+  };
+  const spotlightProduct =
+    dashboardPeriod === 'all'
+      ? overview.bestSellingThisMonth
+      : (overview.rankedProductsByPeriod?.[dashboardPeriod] || []).find((p) => Number(p.totalSales) > 0) || null;
+
+  const filteredRecentOrders = (overview.recentOrders || []).filter((ord) => {
+    if (dashboardPeriod === 'all' || !ord.date) return true;
+    const d = new Date(ord.date);
+    const now = new Date();
+    if (dashboardPeriod === 'day') {
+      return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+    }
+    if (dashboardPeriod === 'month') {
+      return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+    }
+    if (dashboardPeriod === 'year') {
+      return d.getFullYear() === now.getFullYear();
+    }
+    return true;
+  });
 
   return (
     <div className="admin-view-body">
       <div className="admin-view-header">
         <div>
-          <h1 className="admin-page-title">Dashboard</h1>
+          <h1 className="admin-page-title">
+            {dashboardPeriod === 'all' ? 'Dashboard' : `Dashboard — ${activePeriodLabel}`}
+          </h1>
           <p style={{ margin: '0.2rem 0 0', fontSize: '0.84rem', color: '#64748b' }}>
-            Live database metrics • {overview.totalSkus} SKUs • {overview.totalOrders} confirmed orders
+            {activePeriodLabel} • {overview.totalSkus} SKUs • {activeKpi.totalOrders} orders
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap', alignItems: 'center' }}>
+          {onChangeDashboardPeriod && (
+            <div className="chart-toggle-group" role="group" aria-label="Dashboard period filter">
+              {[
+                { key: 'all', label: 'All' },
+                { key: 'day', label: 'Day' },
+                { key: 'month', label: 'Month' },
+                { key: 'year', label: 'Year' },
+              ].map((pTab) => (
+                <button
+                  key={pTab.key}
+                  type="button"
+                  className={`chart-toggle-btn ${dashboardPeriod === pTab.key ? 'active' : ''}`}
+                  onClick={() => onChangeDashboardPeriod(pTab.key)}
+                >
+                  {pTab.label}
+                </button>
+              ))}
+            </div>
+          )}
           <button
             className="btn-admin-primary"
             disabled={!!exportingFormat}
@@ -124,39 +194,52 @@ export default function AdminOverviewSection({
             </button>
           </div>
 
-          {/* 2. KPI Cards (100% DB Data) */}
+          {/* 2. KPI Cards (100% DB Data, synced to Day / Month / Year / All) */}
           <div className="kpi-cards-grid admin-kpi-5col">
             <div className="kpi-card" onClick={() => onSelectTab('orders')} style={{ cursor: 'pointer' }}>
               <div className="kpi-card-header">
-                <div className="kpi-icon-label"><span className="kpi-icon kpi-icon-teal">₹</span><span>Total Sales</span></div>
+                <div className="kpi-icon-label">
+                  <span className="kpi-icon kpi-icon-teal">₹</span>
+                  <span>{dashboardPeriod === 'all' ? 'Total Sales' : `${activePeriodLabel} Sales`}</span>
+                </div>
                 <span className="kpi-arrow-btn">›</span>
               </div>
               <div className="kpi-value-row">
-                <span className="kpi-number">₹{Number(overview.totalSales || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
+                <span className="kpi-number">₹{Number(activeKpi.totalSales || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}</span>
               </div>
-              <span className="kpi-compare-text">Confirmed non-cancelled orders</span>
+              <span className="kpi-compare-text">Confirmed non-cancelled ({activePeriodLabel})</span>
             </div>
 
             <div className="kpi-card" onClick={() => onSelectTab('orders')} style={{ cursor: 'pointer' }}>
               <div className="kpi-card-header">
-                <div className="kpi-icon-label"><span className="kpi-icon kpi-icon-blue">🛒</span><span>Total Orders</span></div>
+                <div className="kpi-icon-label">
+                  <span className="kpi-icon kpi-icon-blue">🛒</span>
+                  <span>{dashboardPeriod === 'all' ? 'Total Orders' : `${activePeriodLabel} Orders`}</span>
+                </div>
                 <span className="kpi-arrow-btn">›</span>
               </div>
               <div className="kpi-value-row">
-                <span className="kpi-number">{Number(overview.totalOrders || 0).toLocaleString()}</span>
+                <span className="kpi-number">{Number(activeKpi.totalOrders || 0).toLocaleString()}</span>
               </div>
-              <span className="kpi-compare-text">Confirmed orders in DB</span>
+              <span className="kpi-compare-text">Orders in {activePeriodLabel}</span>
             </div>
 
             <div className="kpi-card" onClick={() => onSelectTab('customers')} style={{ cursor: 'pointer' }}>
               <div className="kpi-card-header">
-                <div className="kpi-icon-label"><span className="kpi-icon kpi-icon-teal">👥</span><span>Customers</span></div>
+                <div className="kpi-icon-label">
+                  <span className="kpi-icon kpi-icon-teal">👥</span>
+                  <span>{dashboardPeriod === 'all' ? 'Customers' : 'Buying Users'}</span>
+                </div>
                 <span className="kpi-arrow-btn">›</span>
               </div>
               <div className="kpi-value-row">
-                <span className="kpi-number">{Number(overview.totalCustomers || 0).toLocaleString()}</span>
+                <span className="kpi-number">
+                  {Number(dashboardPeriod === 'all' ? overview.totalCustomers || 0 : activeKpi.uniqueCustomers || 0).toLocaleString()}
+                </span>
               </div>
-              <span className="kpi-compare-text">Registered customer accounts</span>
+              <span className="kpi-compare-text">
+                {dashboardPeriod === 'all' ? 'Registered customer accounts' : `Ordered in ${activePeriodLabel}`}
+              </span>
             </div>
 
             <div className="kpi-card" onClick={() => onSelectTab('analytics')} style={{ cursor: 'pointer' }}>
@@ -165,9 +248,9 @@ export default function AdminOverviewSection({
                 <span className="kpi-arrow-btn">›</span>
               </div>
               <div className="kpi-value-row">
-                <span className="kpi-number">₹{Number(overview.averageOrderValue || 0).toFixed(0)}</span>
+                <span className="kpi-number">₹{Number(activeKpi.averageOrderValue || 0).toFixed(0)}</span>
               </div>
-              <span className="kpi-compare-text">Total Sales ÷ Active Orders</span>
+              <span className="kpi-compare-text">{activePeriodLabel} Sales ÷ Orders</span>
             </div>
 
             <div className="kpi-card" onClick={() => onSelectTab('products')} style={{ cursor: 'pointer' }}>
@@ -183,34 +266,34 @@ export default function AdminOverviewSection({
             </div>
           </div>
 
-          {/* 3. This Month's Best-Selling Product */}
+          {/* 3. Best-Selling Product Spotlight for selected Day / Month / Year */}
           <div className="best-seller-spotlight">
             <div>
               <div style={{ fontSize: '0.74rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: '#fcd34d', fontWeight: 800 }}>
-                🏆 This Month&apos;s Best-Selling Product
+                🏆 {dashboardPeriod === 'all' ? "This Month's Best-Selling Product" : `${activePeriodLabel} Best-Selling Product`}
               </div>
-              {overview.bestSellingThisMonth ? (
+              {spotlightProduct ? (
                 <div style={{ marginTop: '0.25rem' }}>
-                  <strong style={{ fontSize: '1.15rem' }}>{overview.bestSellingThisMonth.name}</strong>
+                  <strong style={{ fontSize: '1.15rem' }}>{spotlightProduct.name}</strong>
                   <span style={{ marginLeft: '0.6rem', fontSize: '0.84rem', color: '#cbd5e1' }}>
-                    ({overview.bestSellingThisMonth.category} • ₹{Number(overview.bestSellingThisMonth.price).toFixed(2)})
+                    ({spotlightProduct.category || spotlightProduct.type} • ₹{Number(spotlightProduct.price).toFixed(2)})
                   </span>
                 </div>
               ) : (
                 <div style={{ marginTop: '0.25rem', fontSize: '0.92rem', color: '#e2e8f0' }}>
-                  No confirmed sales recorded yet this month — live rankings populate automatically as orders arrive.
+                  No confirmed sales recorded yet in {activePeriodLabel} — live rankings update automatically as orders arrive.
                 </div>
               )}
             </div>
-            {overview.bestSellingThisMonth && (
+            {spotlightProduct && (
               <div style={{ display: 'flex', gap: '1.25rem', alignItems: 'center' }}>
                 <div>
-                  <small style={{ display: 'block', fontSize: '0.72rem', color: '#cbd5e1' }}>Units Sold (Month)</small>
-                  <strong style={{ fontSize: '1.1rem' }}>{overview.bestSellingThisMonth.unitsSold}</strong>
+                  <small style={{ display: 'block', fontSize: '0.72rem', color: '#cbd5e1' }}>Units Sold</small>
+                  <strong style={{ fontSize: '1.1rem' }}>{spotlightProduct.unitsSold ?? spotlightProduct.totalSales}</strong>
                 </div>
                 <div>
                   <small style={{ display: 'block', fontSize: '0.72rem', color: '#cbd5e1' }}>Revenue</small>
-                  <strong style={{ fontSize: '1.1rem', color: '#34d399' }}>₹{Number(overview.bestSellingThisMonth.revenue).toFixed(2)}</strong>
+                  <strong style={{ fontSize: '1.1rem', color: '#34d399' }}>₹{Number(spotlightProduct.revenue || 0).toFixed(2)}</strong>
                 </div>
               </div>
             )}
@@ -360,52 +443,156 @@ export default function AdminOverviewSection({
               </svg>
             </div>
 
-            {/* Recent Orders with Direct Status Change */}
+            {/* Recent Orders: Shows #1 Latest Customer Order clearly with optional expand */}
             <div className="dashboard-card">
               <div className="card-header-row">
-                <span className="card-title-text">Recent Orders</span>
-                <span className="recent-orders-link" onClick={() => onSelectTab('orders')}>See More &gt;</span>
+                <span className="card-title-text">Recent Customer Order ({activePeriodLabel})</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                  {filteredRecentOrders.length > 1 && (
+                    <button
+                      type="button"
+                      className="recent-orders-link"
+                      style={{ background: 'transparent', border: 'none', padding: 0 }}
+                      onClick={() => setShowAllRecent((prev) => !prev)}
+                    >
+                      {showAllRecent ? 'Latest 1 Only' : `Show All (${Math.min(5, filteredRecentOrders.length)})`}
+                    </button>
+                  )}
+                  <span className="recent-orders-link" onClick={() => onSelectTab('orders')}>See More &gt;</span>
+                </div>
               </div>
 
-              {(overview.recentOrders || []).length === 0 ? (
-                <div className="admin-state-box" style={{ padding: '1.25rem' }}>No orders placed yet.</div>
-              ) : (
-                <div className="admin-table-wrap">
-                  <table className="compact-order-table">
-                    <thead>
-                      <tr>
-                        <th>Order ID</th>
-                        <th>Total</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {overview.recentOrders.slice(0, 5).map((ord) => (
-                        <tr key={ord.orderId}>
-                          <td
-                            style={{ fontWeight: 700, cursor: 'pointer', color: '#4f46e5' }}
-                            onClick={() => onOpenOrderDetail(ord.orderId)}
-                          >
-                            {ord.orderId}
-                          </td>
-                          <td>₹{Number(ord.total || 0).toFixed(0)}</td>
-                          <td>
-                            <select
-                              className="admin-status-select"
-                              value={ord.fulfillmentStatus || 'Placed'}
-                              onChange={(e) => onOrderStatusChange(ord.orderId, e.target.value)}
-                            >
-                              {ORDER_STATUSES.map((st) => (
-                                <option key={st} value={st}>{st}</option>
-                              ))}
-                            </select>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+              {filteredRecentOrders.length === 0 ? (
+                <div className="admin-state-box" style={{ padding: '1.25rem' }}>
+                  No confirmed customer orders in {activePeriodLabel}.
                 </div>
-              )}
+              ) : (() => {
+                const visibleRecent = showAllRecent
+                  ? filteredRecentOrders.slice(0, 5)
+                  : filteredRecentOrders.slice(0, 1);
+                const latest = visibleRecent[0];
+                return (
+                  <div>
+                    {/* Prominent #1 Most Recent Customer Order Highlight */}
+                    <div
+                      style={{
+                        background: '#f8fafc',
+                        border: '1px solid #e2e8f0',
+                        borderRadius: '10px',
+                        padding: '0.75rem 0.9rem',
+                        marginBottom: showAllRecent && visibleRecent.length > 1 ? '0.8rem' : 0,
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem', flexWrap: 'wrap' }}>
+                        <div>
+                          <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#4f46e5', textTransform: 'uppercase' }}>
+                            🆕 Latest Order (#1 Recent User)
+                          </div>
+                          <div style={{ fontWeight: 800, fontSize: '0.96rem', color: '#111827', marginTop: '0.15rem' }}>
+                            👤 {latest.customer || latest.shippingName || 'Customer'}
+                            {latest.userId && onOpenCustomerDetail && (
+                              <button
+                                type="button"
+                                style={{
+                                  marginLeft: '0.45rem',
+                                  background: '#eef2ff',
+                                  color: '#4338ca',
+                                  border: 'none',
+                                  borderRadius: '6px',
+                                  fontSize: '0.7rem',
+                                  fontWeight: 700,
+                                  padding: '0.12rem 0.45rem',
+                                  cursor: 'pointer',
+                                }}
+                                onClick={() => onOpenCustomerDetail(latest.userId)}
+                              >
+                                View User
+                              </button>
+                            )}
+                          </div>
+                          <div style={{ fontSize: '0.75rem', color: '#6b7280', marginTop: '0.12rem' }}>
+                            {latest.customerEmail || 'Verified Buyer'}
+                            {latest.date ? ` • ${new Date(latest.date).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}
+                          </div>
+                        </div>
+
+                        <div style={{ textAlign: 'right' }}>
+                          <div
+                            style={{ fontWeight: 800, color: '#4f46e5', cursor: 'pointer', fontSize: '0.88rem' }}
+                            onClick={() => onOpenOrderDetail(latest.orderId)}
+                          >
+                            #{latest.orderId}
+                          </div>
+                          <div style={{ fontWeight: 800, fontSize: '0.98rem', color: '#059669' }}>
+                            ₹{Number(latest.total || 0).toFixed(0)}
+                          </div>
+                          <div style={{ fontSize: '0.72rem', color: '#6b7280' }}>
+                            {latest.paymentMethod || 'RAZORPAY'} {latest.itemCount ? `• ${latest.itemCount} item(s)` : ''}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.6rem', paddingTop: '0.55rem', borderTop: '1px solid #e2e8f0', gap: '0.5rem' }}>
+                        <span style={{ fontSize: '0.76rem', fontWeight: 600, color: '#374151' }}>Order Status:</span>
+                        <select
+                          className="admin-status-select"
+                          value={latest.fulfillmentStatus || 'Placed'}
+                          onChange={(e) => onOrderStatusChange(latest.orderId, e.target.value)}
+                        >
+                          {ORDER_STATUSES.map((st) => (
+                            <option key={st} value={st}>{st}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    {showAllRecent && visibleRecent.length > 1 && (
+                      <div className="admin-table-wrap">
+                        <table className="compact-order-table">
+                          <thead>
+                            <tr>
+                              <th>Customer</th>
+                              <th>Order ID</th>
+                              <th>Total</th>
+                              <th>Status</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {visibleRecent.slice(1).map((ord) => (
+                              <tr key={ord.orderId}>
+                                <td
+                                  style={{ fontWeight: 600, cursor: ord.userId && onOpenCustomerDetail ? 'pointer' : 'default', color: '#111827' }}
+                                  onClick={() => ord.userId && onOpenCustomerDetail && onOpenCustomerDetail(ord.userId)}
+                                >
+                                  {ord.customer || 'Customer'}
+                                </td>
+                                <td
+                                  style={{ fontWeight: 700, cursor: 'pointer', color: '#4f46e5' }}
+                                  onClick={() => onOpenOrderDetail(ord.orderId)}
+                                >
+                                  {ord.orderId}
+                                </td>
+                                <td>₹{Number(ord.total || 0).toFixed(0)}</td>
+                                <td>
+                                  <select
+                                    className="admin-status-select"
+                                    value={ord.fulfillmentStatus || 'Placed'}
+                                    onChange={(e) => onOrderStatusChange(ord.orderId, e.target.value)}
+                                  >
+                                    {ORDER_STATUSES.map((st) => (
+                                      <option key={st} value={st}>{st}</option>
+                                    ))}
+                                  </select>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           </div>
 
@@ -448,23 +635,64 @@ export default function AdminOverviewSection({
             )}
           </div>
 
-          {/* Bottom Ranked Top Products (Most Sold -> Least Sold) */}
+          {/* Bottom Ranked Top Products by Day / Month / Year (Max -> Min Sold) */}
           <div className="dashboard-card" style={{ marginTop: '0.25rem' }}>
             <div className="card-header-row" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
               <div>
-                <span className="card-title-text">Top Products (Most Sold → Least Sold)</span>
-                <small style={{ marginLeft: '0.5rem', color: '#64748b' }}>({filteredTopProducts.length} products)</small>
+                <span className="card-title-text">
+                  Top Selling Products ({topProductsOrder === 'asc' ? 'Min → Max' : 'Max → Min'})
+                </span>
+                <small style={{ marginLeft: '0.5rem', color: '#64748b' }}>
+                  ({filteredTopProducts.length} products)
+                </small>
+                {periodWinner && (
+                  <div style={{ fontSize: '0.78rem', color: '#059669', fontWeight: 700, marginTop: '0.2rem' }}>
+                    🏆 #1 in {topProductsPeriod === 'day' ? 'Today' : topProductsPeriod === 'month' ? 'This Month' : topProductsPeriod === 'year' ? 'This Year' : 'All Time'}:{' '}
+                    {periodWinner.name} ({periodWinner.totalSales} sold • ₹{Number(periodWinner.revenue || 0).toFixed(0)})
+                  </div>
+                )}
               </div>
-              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+
+              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
                 {!topProductsCollapsed && (
-                  <input
-                    type="text"
-                    className="form-control"
-                    style={{ padding: '0.35rem 0.65rem', fontSize: '0.82rem', width: '210px' }}
-                    placeholder="Search ranked products..."
-                    value={topProductsSearch}
-                    onChange={(e) => setTopProductsSearch(e.target.value)}
-                  />
+                  <>
+                    <div className="chart-toggle-group" role="group" aria-label="Product sales time window">
+                      {[
+                        { key: 'day', label: 'Day' },
+                        { key: 'month', label: 'Month' },
+                        { key: 'year', label: 'Year' },
+                        { key: 'all', label: 'All' },
+                      ].map((tab) => (
+                        <button
+                          key={tab.key}
+                          type="button"
+                          className={`chart-toggle-btn ${topProductsPeriod === tab.key ? 'active' : ''}`}
+                          onClick={() => setTopProductsPeriod(tab.key)}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <button
+                      type="button"
+                      className="btn btn-outline"
+                      style={{ padding: '0.35rem 0.65rem', fontSize: '0.78rem', fontWeight: 700 }}
+                      onClick={() => setTopProductsOrder((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
+                      title="Toggle Max to Min or Min to Max"
+                    >
+                      {topProductsOrder === 'desc' ? '↓ Max → Min' : '↑ Min → Max'}
+                    </button>
+
+                    <input
+                      type="text"
+                      className="form-control"
+                      style={{ padding: '0.35rem 0.65rem', fontSize: '0.82rem', width: '190px' }}
+                      placeholder="Search ranked products..."
+                      value={topProductsSearch}
+                      onChange={(e) => setTopProductsSearch(e.target.value)}
+                    />
+                  </>
                 )}
                 <button
                   type="button"
@@ -484,7 +712,15 @@ export default function AdminOverviewSection({
                 <div className="admin-table-wrap">
                   <table className="inventory-table">
                     <thead>
-                      <tr><th>#</th><th>Product</th><th>Category</th><th>Price</th><th>Units Sold</th><th>Stock</th></tr>
+                      <tr>
+                        <th>#</th>
+                        <th>Product</th>
+                        <th>Category</th>
+                        <th>Price</th>
+                        <th>Units Sold</th>
+                        <th>Revenue</th>
+                        <th>Stock</th>
+                      </tr>
                     </thead>
                     <tbody>
                       {filteredTopProducts.slice(0, 25).map((p, idx) => (
@@ -493,7 +729,12 @@ export default function AdminOverviewSection({
                           <td><strong>{p.name}</strong></td>
                           <td>{p.type}</td>
                           <td>₹{Number(p.price).toFixed(2)}</td>
-                          <td><strong>{p.totalSales}</strong></td>
+                          <td>
+                            <strong style={{ color: Number(p.totalSales) > 0 ? '#059669' : '#64748b' }}>
+                              {p.totalSales}
+                            </strong>
+                          </td>
+                          <td>₹{Number(p.revenue || 0).toFixed(0)}</td>
                           <td>{p.stock}</td>
                         </tr>
                       ))}

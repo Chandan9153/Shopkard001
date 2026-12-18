@@ -4,7 +4,13 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "chat_messages")
+@Table(
+    name = "chat_messages",
+    indexes = {
+        @Index(name = "idx_chat_messages_session", columnList = "session_id"),
+        @Index(name = "idx_chat_messages_unanswered", columnList = "unanswered")
+    }
+)
 public class ChatMessage {
 
     @Id

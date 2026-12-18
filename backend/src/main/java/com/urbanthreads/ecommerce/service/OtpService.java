@@ -211,6 +211,93 @@ public class OtpService {
                 });
     }
 
+    @Transactional
+    public Map<String, Object> sendPasswordResetOtp(String identifier) {
+        if (!emailService.isConfigured()) {
+            throw new EmailSetupPendingException(
+                    "Email service setup pending. Configure EMAIL_HOST, EMAIL_PORT, EMAIL_USER, EMAIL_PASS or EMAIL_API_KEY, and EMAIL_FROM.");
+        }
+        User user = authService.getUserByIdentifierOrThrow(identifier);
+        String email = user.getEmail().trim().toLowerCase();
+        String key = "reset:" + email;
+        LocalDateTime now = LocalDateTime.now();
+
+        Optional<CheckoutOtp> latestOpt = otpRepository
+                .findTopByUserIdAndEmailAndUsedFalseOrderByCreatedAtDesc(user.getUserId(), key);
+        if (latestOpt.isPresent()) {
+            long secondsSinceLast = Duration.between(latestOpt.get().getLastSentAt(), now).getSeconds();
+            if (secondsSinceLast < RESEND_COOLDOWN_SECONDS) {
+                long wait = RESEND_COOLDOWN_SECONDS - secondsSinceLast;
+                throw new OtpRuleException("Please wait to resend (" + wait + "s remaining)", 429, wait);
+            }
+        }
+
+        latestOpt.ifPresent(prev -> {
+            prev.setUsed(true);
+            otpRepository.save(prev);
+        });
+
+        String plainOtp = String.format("%06d", SECURE_RANDOM.nextInt(1_000_000));
+        String hash = passwordEncoder.encode(plainOtp);
+        CheckoutOtp entity = new CheckoutOtp(user.getUserId(), key, hash, now, now.plusMinutes(OTP_EXPIRY_MINUTES));
+        otpRepository.save(entity);
+
+        emailService.sendPasswordResetOtpEmail(email, plainOtp);
+
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("message", "Reset OTP sent to " + maskEmailAddress(email));
+        res.put("expiresInSeconds", OTP_EXPIRY_MINUTES * 60);
+        res.put("resendAfterSeconds", RESEND_COOLDOWN_SECONDS);
+        if (emailService.isLocalDevInbox()) {
+            res.put("localInboxUrl", "http://localhost:8025");
+        }
+        return res;
+    }
+
+    @Transactional(noRollbackFor = OtpRuleException.class)
+    public void verifyPasswordResetOtpAndResetPassword(String identifier, String rawOtp, String newPassword) {
+        if (rawOtp == null || !rawOtp.trim().matches("\\d{6}")) {
+            throw new OtpRuleException("Wrong OTP", 400, 0);
+        }
+        if (newPassword == null || newPassword.length() < 6) {
+            throw new IllegalArgumentException("New password must have at least 6 characters");
+        }
+        User user = authService.getUserByIdentifierOrThrow(identifier);
+        String key = "reset:" + user.getEmail().trim().toLowerCase();
+
+        CheckoutOtp otpEntity = otpRepository
+                .findTopByUserIdAndEmailAndUsedFalseOrderByCreatedAtDesc(user.getUserId(), key)
+                .orElseThrow(() -> new OtpRuleException("Please request a reset OTP first", 400, 0));
+
+        LocalDateTime now = LocalDateTime.now();
+        if (now.isAfter(otpEntity.getExpiresAt())) {
+            throw new OtpRuleException("OTP expired", 400, 0);
+        }
+        if (otpEntity.getAttempts() >= MAX_ATTEMPTS) {
+            throw new OtpRuleException("Maximum attempts reached. Please resend a new OTP.", 400, 0);
+        }
+        if (!passwordEncoder.matches(rawOtp.trim(), otpEntity.getOtpHash())) {
+            int next = otpEntity.getAttempts() + 1;
+            otpEntity.setAttempts(next);
+            otpRepository.save(otpEntity);
+            if (next >= MAX_ATTEMPTS) {
+                throw new OtpRuleException("Wrong OTP. Maximum attempts reached, please resend a new OTP.", 400, 0);
+            }
+            throw new OtpRuleException("Wrong OTP", 400, 0);
+        }
+
+        otpEntity.setVerified(true);
+        otpEntity.setUsed(true);
+        otpRepository.save(otpEntity);
+        authService.updatePasswordForUser(user, newPassword);
+    }
+
+    private String maskEmailAddress(String email) {
+        int at = email.indexOf('@');
+        if (at <= 1) return "***" + email.substring(Math.max(0, at));
+        return email.charAt(0) + "***" + email.substring(at);
+    }
+
     private String resolveTargetEmail(String requestedEmail, User user) {
         String candidate = (requestedEmail != null && !requestedEmail.trim().isEmpty())
                 ? requestedEmail.trim().toLowerCase()

@@ -66,6 +66,7 @@ public class ChatService {
     private final ProductService productService;
     private final OrderRepository orderRepository;
     private final UserRepository userRepository;
+    private final GeminiChatService geminiChatService;
 
     public ChatService(ChatSessionRepository sessionRepository,
                        ChatMessageRepository messageRepository,
@@ -73,7 +74,8 @@ public class ChatService {
                        ProductRepository productRepository,
                        ProductService productService,
                        OrderRepository orderRepository,
-                       UserRepository userRepository) {
+                       UserRepository userRepository,
+                       GeminiChatService geminiChatService) {
         this.sessionRepository = sessionRepository;
         this.messageRepository = messageRepository;
         this.faqRepository = faqRepository;
@@ -81,6 +83,7 @@ public class ChatService {
         this.productService = productService;
         this.orderRepository = orderRepository;
         this.userRepository = userRepository;
+        this.geminiChatService = geminiChatService;
     }
 
     @Transactional
@@ -101,7 +104,7 @@ public class ChatService {
         );
 
         String lower = rawMsg.toLowerCase(Locale.ROOT);
-        ChatEvaluation eval = evaluateMessage(rawMsg, lower, currentUser);
+        ChatEvaluation eval = evaluateMessage(rawMsg, lower, currentUser, session);
 
         ChatMessage msgEntity = new ChatMessage();
         msgEntity.setSession(session);
@@ -114,7 +117,7 @@ public class ChatService {
 
         sessionRepository.save(session);
 
-        return new ChatResponse(
+        ChatResponse response = new ChatResponse(
                 session.getSessionKey(),
                 eval.intent(),
                 eval.reply(),
@@ -124,6 +127,8 @@ public class ChatService {
                 DEFAULT_QUICK_REPLIES,
                 eval.unanswered() ? SUPPORT_OPTIONS : List.of()
         );
+        response.setEngine(eval.engine());
+        return response;
     }
 
     @Transactional(readOnly = true)
@@ -230,15 +235,15 @@ public class ChatService {
         faqRepository.deleteById(id);
     }
 
-    // ---------- Intent & Rule Engine (Phase 1, Zero Paid AI) ----------
+    // ---------- Intent, Rule Engine & Gemini Free LLM ----------
 
-    private ChatEvaluation evaluateMessage(String rawMsg, String lower, User currentUser) {
+    private ChatEvaluation evaluateMessage(String rawMsg, String lower, User currentUser, ChatSession session) {
         // 1. Privacy Guard: never ask for or accept passwords / OTPs in chat
         if (containsAny(lower, "password", "secret key", "otp code", "my otp", "enter otp", "send otp here")) {
             return new ChatEvaluation(
                     "PRIVACY_GUARD",
                     "For your account security, please never enter or share your password or OTP in chat. Use the Sign In page or the secure Checkout Email OTP box instead.",
-                    false, false, null, List.of()
+                    false, false, null, List.of(), "SHOPKART_RULES"
             );
         }
 
@@ -248,7 +253,7 @@ public class ChatService {
                 return new ChatEvaluation(
                         "ORDER_TRACKING",
                         "Please login to track your order.",
-                        true, false, null, List.of()
+                        true, false, null, List.of(), "SHOPKART_RULES"
                 );
             }
             return handleOrderTracking(currentUser);
@@ -265,24 +270,60 @@ public class ChatService {
             String faqIntent = matchedFaq.getCategory() != null && !matchedFaq.getCategory().isBlank()
                     ? matchedFaq.getCategory().toUpperCase(Locale.ROOT)
                     : "FAQ";
-            return new ChatEvaluation(faqIntent, matchedFaq.getAnswer(), false, false, matchedFaq.getId(), List.of());
+            return new ChatEvaluation(faqIntent, matchedFaq.getAnswer(), false, false, matchedFaq.getId(), List.of(), "SHOPKART_RULES");
         }
 
-        // 5. Greeting Intent
+        // 5. Optional Free-Tier Gemini LLM (active only when GEMINI_API_KEY is configured)
+        if (geminiChatService.isConfigured()) {
+            List<ChatMessage> sessionHistory = session != null && session.getId() != null
+                    ? messageRepository.findBySession_IdOrderByCreatedAtAsc(session.getId())
+                    : List.of();
+            List<Faq> activeFaqs = faqRepository.findByActiveTrueOrderByIdAsc();
+            List<ProductResponse> sampleProducts = productRepository.findAll().stream()
+                    .limit(6)
+                    .map(productService::mapToProductResponse)
+                    .collect(Collectors.toList());
+            String orderSummary = buildBriefOrderSummary(currentUser);
+
+            String aiReply = geminiChatService.generateReply(
+                    rawMsg,
+                    currentUser,
+                    sessionHistory,
+                    activeFaqs,
+                    sampleProducts,
+                    orderSummary
+            );
+            if (aiReply != null && !aiReply.isBlank()) {
+                return new ChatEvaluation("GEMINI_AI", aiReply, false, false, null, List.of(), "GEMINI_FREE");
+            }
+        }
+
+        // 6. Greeting Intent (fallback when Gemini key not set)
         if (lower.matches("^(hi|hello|hey|hii|hola|namaste|good morning|good evening|good afternoon)[!., ]*$")) {
             return new ChatEvaluation(
                     "GREETING",
                     "Welcome to ShopKart! I can help you find outfits (try 'Show shirts under 1500'), track your orders, or answer questions about sizes, returns, COD payment, and delivery.",
-                    false, false, null, List.of()
+                    false, false, null, List.of(), "SHOPKART_RULES"
             );
         }
 
-        // 6. Unknown Intent -> Save as unanswered & provide support options
+        // 7. Unknown Intent -> Save as unanswered & provide support options
         return new ChatEvaluation(
                 "UNKNOWN",
                 "I'm not sure about that yet, but I have saved your question for our support team! Meanwhile, you can use the quick buttons below or contact support@shopkart.com.",
-                false, true, null, List.of()
+                false, true, null, List.of(), "SHOPKART_RULES"
         );
+    }
+
+    private String buildBriefOrderSummary(User currentUser) {
+        if (currentUser == null) return "";
+        List<Order> orders = orderRepository.findByUser_UserIdAndStatusOrderByCreatedAtDesc(
+                currentUser.getUserId(), OrderStatus.SUCCESS);
+        if (orders.isEmpty()) return "No placed orders yet.";
+        Order latest = orders.get(0);
+        return "Order #" + latest.getOrderId() + " (" +
+                (latest.getFulfillmentStatus() != null ? latest.getFulfillmentStatus() : "Placed") +
+                ", Total Rs. " + latest.getTotalAmount() + ")";
     }
 
     private boolean isOrderTrackingIntent(String lower) {
@@ -298,7 +339,7 @@ public class ChatService {
             return new ChatEvaluation(
                     "ORDER_TRACKING",
                     "Hi " + user.getUsername() + ", you have not placed any orders yet. Ask me to show outfits or explore the catalog to get started!",
-                    false, false, null, List.of()
+                    false, false, null, List.of(), "SHOPKART_RULES"
             );
         }
 
@@ -320,7 +361,7 @@ public class ChatService {
                 payStatus,
                 estDate
         );
-        return new ChatEvaluation("ORDER_TRACKING", reply, false, false, null, List.of());
+        return new ChatEvaluation("ORDER_TRACKING", reply, false, false, null, List.of(), "SHOPKART_RULES");
     }
 
     private boolean isProductSearchIntent(String lower) {
@@ -378,7 +419,7 @@ public class ChatService {
             return new ChatEvaluation(
                     "PRODUCT_SEARCH",
                     "No products matched your search" + budgetHint + ". Try another category or price range like 'Show shirts under 2000' or 'Kids wear'.",
-                    false, false, null, List.of()
+                    false, false, null, List.of(), "SHOPKART_RULES"
             );
         }
 
@@ -389,7 +430,7 @@ public class ChatService {
         }
         reply.append(". Tap View on any item below to see sizes and details:");
 
-        return new ChatEvaluation("PRODUCT_SEARCH", reply.toString(), false, false, null, cards);
+        return new ChatEvaluation("PRODUCT_SEARCH", reply.toString(), false, false, null, cards, "SHOPKART_RULES");
     }
 
     private Faq findBestMatchingFaq(String lower) {
@@ -507,9 +548,21 @@ public class ChatService {
                 ? requestedKey.trim()
                 : "chat_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
 
-        ChatSession session = sessionRepository.findBySessionKey(cleanKey).orElseGet(() -> {
+        Optional<ChatSession> existingOpt = sessionRepository.findBySessionKey(cleanKey);
+        if (existingOpt.isPresent()) {
+            ChatSession existing = existingOpt.get();
+            boolean belongsToDifferentUser = existing.getUser() != null &&
+                    (currentUser == null || !existing.getUser().getUserId().equals(currentUser.getUserId()));
+            if (belongsToDifferentUser) {
+                cleanKey = "chat_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
+                existingOpt = Optional.empty();
+            }
+        }
+
+        final String finalKey = cleanKey;
+        ChatSession session = existingOpt.orElseGet(() -> {
             ChatSession s = new ChatSession();
-            s.setSessionKey(cleanKey);
+            s.setSessionKey(finalKey);
             s.setChannel(channel != null && !channel.isBlank() ? channel.trim() : "WEB");
             return s;
         });
@@ -593,5 +646,6 @@ public class ChatService {
             boolean requiresLogin,
             boolean unanswered,
             Long matchedFaqId,
-            List<ProductResponse> products) {}
+            List<ProductResponse> products,
+            String engine) {}
 }

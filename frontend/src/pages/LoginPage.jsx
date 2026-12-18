@@ -18,7 +18,11 @@ export default function LoginPage({ navigateTo }) {
     setLoading(false);
 
     if (res.success) {
-      navigateTo('home');
+      if (res.user?.mustChangePassword) {
+        navigateTo('security');
+      } else {
+        navigateTo('home');
+      }
     } else {
       setError(res.error || 'Invalid email/username or password');
     }
@@ -81,13 +85,6 @@ export default function LoginPage({ navigateTo }) {
         Don't have an account?{' '}
         <a href="#register" onClick={(e) => { e.preventDefault(); navigateTo('register'); }} style={{ color: '#b45309', fontWeight: 600 }}>
           Sign up here
-        </a>
-      </div>
-
-      <div style={{ marginTop: '1rem', textAlign: 'center', fontSize: '0.85rem', borderTop: '1px solid #e5e7eb', paddingTop: '1rem' }}>
-        Store Administrator?{' '}
-        <a href="#admin-login" onClick={(e) => { e.preventDefault(); navigateTo('admin-login'); }} style={{ color: '#111827', fontWeight: 600 }}>
-          Admin Portal Login
         </a>
       </div>
     </div>

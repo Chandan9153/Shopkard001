@@ -5,6 +5,7 @@ import com.urbanthreads.ecommerce.dto.LoginRequest;
 import com.urbanthreads.ecommerce.dto.RegisterRequest;
 import com.urbanthreads.ecommerce.dto.UserResponse;
 import com.urbanthreads.ecommerce.service.AuthService;
+import com.urbanthreads.ecommerce.service.OtpService;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -21,9 +22,11 @@ import java.util.Map;
 public class AuthController {
 
     private final AuthService authService;
+    private final OtpService otpService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, OtpService otpService) {
         this.authService = authService;
+        this.otpService = otpService;
     }
 
     @PostMapping("/api/users/register")
@@ -104,6 +107,55 @@ public class AuthController {
             return ResponseEntity.ok(user);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Session expired or invalid"));
+        }
+    }
+
+    @PostMapping("/api/auth/change-password")
+    public ResponseEntity<?> changePassword(@RequestBody(required = false) Map<String, String> payload,
+                                            Authentication authentication,
+                                            HttpServletResponse httpResponse) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Please sign in first"));
+        }
+        try {
+            String currentPassword = payload != null ? payload.get("currentPassword") : null;
+            String newPassword = payload != null ? payload.get("newPassword") : null;
+            String freshToken = authService.changePassword(authentication.getName(), currentPassword, newPassword);
+            httpResponse.addHeader("Set-Cookie", buildAuthCookie(freshToken, 2 * 60 * 60).toString());
+            return ResponseEntity.ok(Map.of("message", "Password updated successfully"));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @PostMapping("/api/auth/forgot-password/send-otp")
+    public ResponseEntity<?> sendForgotPasswordOtp(@RequestBody(required = false) Map<String, String> payload) {
+        try {
+            String identifier = payload != null ? payload.get("identifier") : null;
+            return ResponseEntity.ok(otpService.sendPasswordResetOtp(identifier));
+        } catch (OtpService.EmailSetupPendingException e) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error", e.getMessage()));
+        } catch (OtpService.OtpRuleException e) {
+            return ResponseEntity.status(e.getStatusCode()).body(Map.of("error", e.getMessage()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of("error", "Unable to send reset code right now"));
+        }
+    }
+
+    @PostMapping("/api/auth/forgot-password/reset")
+    public ResponseEntity<?> resetForgotPassword(@RequestBody(required = false) Map<String, String> payload) {
+        try {
+            String identifier = payload != null ? payload.get("identifier") : null;
+            String otp = payload != null ? payload.get("otp") : null;
+            String newPassword = payload != null ? payload.get("newPassword") : null;
+            otpService.verifyPasswordResetOtpAndResetPassword(identifier, otp, newPassword);
+            return ResponseEntity.ok(Map.of("message", "New password created! Please sign in with your new password."));
+        } catch (OtpService.OtpRuleException e) {
+            return ResponseEntity.status(e.getStatusCode()).body(Map.of("error", e.getMessage()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", e.getMessage()));
         }
     }
 }

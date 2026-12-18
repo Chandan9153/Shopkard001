@@ -21,14 +21,18 @@ export default function AdminModals({
 }) {
   const [customerSection, setCustomerSection] = useState('overview'); // 'overview' | 'orders' | 'bag' | 'activity'
   const [resetPwDraft, setResetPwDraft] = useState('');
+  const [showResetPw, setShowResetPw] = useState(false);
   const [resetPwMsg, setResetPwMsg] = useState(null);
+  const [issuedTempPw, setIssuedTempPw] = useState('');
   const [resettingPw, setResettingPw] = useState(false);
 
   useEffect(() => {
     if (customerDetail) {
       setCustomerSection('overview');
       setResetPwDraft('');
+      setShowResetPw(false);
       setResetPwMsg(null);
+      setIssuedTempPw('');
     }
   }, [customerDetail?.userId]);
 
@@ -50,6 +54,7 @@ export default function AdminModals({
   const wishlistItems = customerDetail?.wishlistItems || [];
   const reviews = customerDetail?.reviews || [];
   const chatMessages = customerDetail?.chatMessages || [];
+  const supportQueries = customerDetail?.supportQueries || [];
 
   return (
     <>
@@ -163,7 +168,7 @@ export default function AdminModals({
       )}
 
       {customerDetail && (
-        <div className="modal-overlay" onClick={onCloseCustomerDetail}>
+        <div className="modal-overlay" style={{ zIndex: 9999 }} onClick={onCloseCustomerDetail}>
           <div className="modal-container" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '840px', width: '95%' }}>
             <div className="modal-header">
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
@@ -245,7 +250,7 @@ export default function AdminModals({
                   style={{ padding: '0.4rem 0.85rem', fontSize: '0.82rem' }}
                   onClick={() => setCustomerSection('activity')}
                 >
-                  Reviews ({reviews.length}) &amp; Chats ({chatMessages.length})
+                  Reviews ({reviews.length}) • Chats ({chatMessages.length}) • Queries ({supportQueries.length})
                 </button>
               </div>
 
@@ -262,47 +267,122 @@ export default function AdminModals({
                       </span>{' '}
                       • <strong>Last Order:</strong>{' '}
                       {customerDetail.lastOrderDate ? new Date(customerDetail.lastOrderDate).toLocaleString('en-IN') : 'No orders yet'}
+                      <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '0.2rem' }}>
+                        Passwords are stored using one-way BCrypt encryption (existing plain passwords cannot be viewed). Admin can set a new password below anytime.
+                      </div>
                     </div>
 
                     {onResetCustomerPassword && (
-                      <form
-                        onSubmit={async (e) => {
-                          e.preventDefault();
-                          if (resetPwDraft.length < 6) {
-                            setResetPwMsg({ type: 'error', text: 'Enter at least 6 characters' });
-                            return;
-                          }
-                          setResettingPw(true);
-                          setResetPwMsg(null);
-                          const res = await onResetCustomerPassword(customerDetail.userId, resetPwDraft);
-                          setResettingPw(false);
-                          if (res?.ok) {
-                            setResetPwDraft('');
-                            setResetPwMsg({ type: 'success', text: 'New password saved & encrypted. Customer can log in now.' });
-                          } else {
-                            setResetPwMsg({ type: 'error', text: res?.error || 'Could not reset password' });
-                          }
-                        }}
-                        style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center', marginTop: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid #e2e8f0' }}
-                      >
-                        <input
-                          type="password"
-                          minLength={6}
-                          className="form-control"
-                          style={{ maxWidth: '240px', padding: '0.35rem 0.65rem', fontSize: '0.82rem' }}
-                          placeholder="Set new temp password (min 6 chars)"
-                          value={resetPwDraft}
-                          onChange={(e) => setResetPwDraft(e.target.value)}
-                        />
-                        <button type="submit" className="btn-save-stock" disabled={resettingPw || resetPwDraft.length < 6}>
-                          {resettingPw ? 'Updating...' : 'Reset Password'}
-                        </button>
-                        {resetPwMsg && (
-                          <span style={{ fontSize: '0.78rem', fontWeight: 600, color: resetPwMsg.type === 'error' ? '#dc2626' : '#059669' }}>
-                            {resetPwMsg.text}
-                          </span>
+                      <div style={{ marginTop: '0.55rem', paddingTop: '0.6rem', borderTop: '1px solid #e2e8f0' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.5rem' }}>
+                          <strong style={{ fontSize: '0.84rem', color: '#111827' }}>
+                            🔑 Generate or Set Temp Password to Send to {customerDetail.username}
+                          </strong>
+                          <button
+                            type="button"
+                            className="btn-save-stock"
+                            disabled={resettingPw}
+                            onClick={async () => {
+                              setResettingPw(true);
+                              setResetPwMsg(null);
+                              const res = await onResetCustomerPassword(customerDetail.userId, '', {
+                                autoGenerate: true,
+                                sendEmail: true,
+                              });
+                              setResettingPw(false);
+                              if (res?.ok && res.data) {
+                                setIssuedTempPw(res.data.temporaryPassword || '');
+                                setResetPwDraft('');
+                                setResetPwMsg({
+                                  type: 'success',
+                                  text: res.data.emailNote || 'Temporary password ready to send! User will be prompted to set a new password on login.',
+                                });
+                              } else {
+                                setResetPwMsg({ type: 'error', text: res?.error || 'Could not generate password' });
+                              }
+                            }}
+                          >
+                            {resettingPw ? 'Generating...' : '🎲 Generate & Email Temp Password'}
+                          </button>
+                        </div>
+
+                        <form
+                          onSubmit={async (e) => {
+                            e.preventDefault();
+                            if (resetPwDraft.length < 6) {
+                              setResetPwMsg({ type: 'error', text: 'Enter at least 6 characters' });
+                              return;
+                            }
+                            setResettingPw(true);
+                            setResetPwMsg(null);
+                            const res = await onResetCustomerPassword(customerDetail.userId, resetPwDraft, {
+                              autoGenerate: false,
+                              sendEmail: true,
+                            });
+                            setResettingPw(false);
+                            if (res?.ok && res.data) {
+                              setIssuedTempPw(res.data.temporaryPassword || resetPwDraft);
+                              setResetPwDraft('');
+                              setResetPwMsg({
+                                type: 'success',
+                                text: res.data.emailNote || 'Password set & ready to send. Customer can log in and change it.',
+                              });
+                            } else {
+                              setResetPwMsg({ type: 'error', text: res?.error || 'Could not set password' });
+                            }
+                          }}
+                          style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}
+                        >
+                          <input
+                            type={showResetPw ? 'text' : 'password'}
+                            minLength={6}
+                            className="form-control"
+                            style={{ maxWidth: '220px', padding: '0.35rem 0.65rem', fontSize: '0.82rem' }}
+                            placeholder="Or type custom temp password..."
+                            value={resetPwDraft}
+                            onChange={(e) => setResetPwDraft(e.target.value)}
+                          />
+                          <button
+                            type="button"
+                            className="btn btn-outline"
+                            style={{ padding: '0.32rem 0.6rem', fontSize: '0.76rem' }}
+                            onClick={() => setShowResetPw((prev) => !prev)}
+                          >
+                            {showResetPw ? 'Hide' : 'Show'}
+                          </button>
+                          <button type="submit" className="btn btn-outline" style={{ padding: '0.34rem 0.7rem', fontSize: '0.78rem', fontWeight: 700 }} disabled={resettingPw || resetPwDraft.length < 6}>
+                            Set &amp; Email Password
+                          </button>
+                        </form>
+
+                        {issuedTempPw && (
+                          <div style={{ marginTop: '0.6rem', background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '8px', padding: '0.55rem 0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
+                            <div style={{ fontSize: '0.82rem', color: '#065f46' }}>
+                              <strong>Send to User ({customerDetail.username}):</strong>{' '}
+                              <code style={{ background: '#ffffff', padding: '0.15rem 0.45rem', borderRadius: '4px', fontSize: '0.9rem', fontWeight: 800, color: '#111827', border: '1px solid #d1fae5' }}>
+                                {issuedTempPw}
+                              </code>
+                            </div>
+                            <button
+                              type="button"
+                              className="btn btn-outline"
+                              style={{ padding: '0.24rem 0.6rem', fontSize: '0.75rem', background: '#ffffff' }}
+                              onClick={() => {
+                                navigator.clipboard?.writeText(issuedTempPw).catch(() => {});
+                                setResetPwMsg({ type: 'success', text: `Copied "${issuedTempPw}" to clipboard! Send it to ${customerDetail.username}.` });
+                              }}
+                            >
+                              📋 Copy Password
+                            </button>
+                          </div>
                         )}
-                      </form>
+
+                        {resetPwMsg && (
+                          <div style={{ fontSize: '0.78rem', fontWeight: 600, marginTop: '0.4rem', color: resetPwMsg.type === 'error' ? '#dc2626' : '#059669' }}>
+                            {resetPwMsg.text}
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
 
@@ -455,6 +535,33 @@ export default function AdminModals({
                                 <div style={{ fontSize: '0.78rem', color: '#475569' }}>{r.comment}</div>
                               </td>
                               <td>{r.hiddenByAdmin ? 'Hidden' : 'Visible'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  <h4 style={{ margin: '0 0 0.5rem' }}>Support Queries &amp; Complaints ({supportQueries.length})</h4>
+                  {supportQueries.length === 0 ? (
+                    <div className="admin-state-box" style={{ padding: '0.9rem', marginBottom: '1.2rem' }}>No support queries sent by this customer yet.</div>
+                  ) : (
+                    <div className="admin-table-wrap" style={{ marginBottom: '1.2rem' }}>
+                      <table className="inventory-table">
+                        <thead><tr><th>Category &amp; Subject</th><th>Message</th><th>Admin Reply</th></tr></thead>
+                        <tbody>
+                          {supportQueries.map((sq) => (
+                            <tr key={sq.id}>
+                              <td>
+                                <strong>{sq.subject}</strong>
+                                <div style={{ fontSize: '0.74rem', color: '#64748b' }}>
+                                  {sq.category}{sq.orderId ? ` • #${sq.orderId}` : ''} ({sq.status})
+                                </div>
+                              </td>
+                              <td style={{ fontSize: '0.8rem' }}>{sq.question}</td>
+                              <td style={{ fontSize: '0.8rem', color: sq.adminReply ? '#065f46' : '#9ca3af' }}>
+                                {sq.adminReply || 'Pending reply'}
+                              </td>
                             </tr>
                           ))}
                         </tbody>

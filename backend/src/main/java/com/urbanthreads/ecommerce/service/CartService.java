@@ -26,6 +26,7 @@ public class CartService {
     private final CartItemRepository cartItemRepository;
     private final ProductRepository productRepository;
     private final AuthService authService;
+    private final ProductSizeService productSizeService;
 
     @Value("${app.shipping.fixed-charge:99.00}")
     private BigDecimal shippingCharge;
@@ -35,10 +36,12 @@ public class CartService {
 
     public CartService(CartItemRepository cartItemRepository,
                        ProductRepository productRepository,
-                       AuthService authService) {
+                       AuthService authService,
+                       ProductSizeService productSizeService) {
         this.cartItemRepository = cartItemRepository;
         this.productRepository = productRepository;
         this.authService = authService;
+        this.productSizeService = productSizeService;
     }
 
     @Transactional(readOnly = true)
@@ -100,19 +103,21 @@ public class CartService {
 
         Optional<CartItem> existingItemOpt = cartItemRepository.findByUser_UserIdAndProduct_ProductIdAndSize(
                 user.getUserId(), product.getProductId(), resolvedSize);
+        int sizeAvailable = productSizeService.getAvailableStockForSize(product, resolvedSize);
+        int effectiveMax = Math.min(product.getStock(), sizeAvailable);
 
         if (existingItemOpt.isPresent()) {
             CartItem existing = existingItemOpt.get();
             int newQuantity = existing.getQuantity() + qtyToAdd;
 
-            if (newQuantity > product.getStock()) {
-                throw new IllegalArgumentException("Cannot add more. Available stock is only " + product.getStock());
+            if (newQuantity > effectiveMax) {
+                throw new IllegalArgumentException("Cannot add more. Available stock for size " + resolvedSize + " is only " + effectiveMax);
             }
             existing.setQuantity(newQuantity);
             cartItemRepository.save(existing);
         } else {
-            if (qtyToAdd > product.getStock()) {
-                throw new IllegalArgumentException("Requested quantity exceeds available stock (" + product.getStock() + ")");
+            if (qtyToAdd > effectiveMax) {
+                throw new IllegalArgumentException("Requested quantity exceeds available stock for size " + resolvedSize + " (" + effectiveMax + ")");
             }
             CartItem newItem = new CartItem(user, product, qtyToAdd, resolvedSize);
             cartItemRepository.save(newItem);
@@ -135,8 +140,10 @@ public class CartService {
         }
 
         Product product = cartItem.getProduct();
-        if (request.getQuantity() > product.getStock()) {
-            throw new IllegalArgumentException("Quantity cannot exceed available stock (" + product.getStock() + ")");
+        int sizeAvailable = productSizeService.getAvailableStockForSize(product, cartItem.getSize());
+        int effectiveMax = Math.min(product.getStock(), sizeAvailable);
+        if (request.getQuantity() > effectiveMax) {
+            throw new IllegalArgumentException("Quantity cannot exceed available stock for size " + cartItem.getSize() + " (" + effectiveMax + ")");
         }
 
         cartItem.setQuantity(request.getQuantity());

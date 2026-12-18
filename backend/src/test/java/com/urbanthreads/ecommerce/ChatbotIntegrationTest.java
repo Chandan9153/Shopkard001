@@ -33,8 +33,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {
         "spring.datasource.url=jdbc:h2:mem:shopkart_chat_test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
+        "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.datasource.username=sa",
         "spring.datasource.password=",
+        "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
         "app.email.from=noreply@shopkart.test"
 })
 class ChatbotIntegrationTest {
@@ -185,5 +187,27 @@ class ChatbotIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.unanswered").value(false))
                 .andExpect(jsonPath("$.reply").value(org.hamcrest.Matchers.containsString("gift wrap")));
+    }
+
+    @Test
+    void test6_differentUsersIsolateChatSessions() throws Exception {
+        MvcResult firstRes = mockMvc.perform(post("/api/chat")
+                        .header("Authorization", "Bearer " + customerJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\"Hi\",\"sessionKey\":\"shared-attempt-key\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sessionKey").value("shared-attempt-key"))
+                .andReturn();
+        assertNotNull(firstRes.getResponse().getContentAsString());
+
+        // Different user (or guest) reusing the same key must automatically receive a fresh isolated sessionKey
+        MvcResult secondRes = mockMvc.perform(post("/api/chat")
+                        .header("Authorization", "Bearer " + adminJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\"Hi\",\"sessionKey\":\"shared-attempt-key\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String isolatedKey = new JSONObject(secondRes.getResponse().getContentAsString()).getString("sessionKey");
+        assertNotEquals("shared-attempt-key", isolatedKey);
     }
 }

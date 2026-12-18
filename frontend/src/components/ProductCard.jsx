@@ -32,6 +32,23 @@ export default function ProductCard({
           loading="lazy"
           onError={handleImageError}
         />
+
+        {/* Upper small discount & availability badges on photo */}
+        <div className="card-photo-badges-top">
+          {discountPercent > 0 && (
+            <span className="card-photo-discount-badge">{discountPercent}% OFF</span>
+          )}
+          {product.stock > 0 ? (
+            <span className="card-photo-stock-badge in-stock">
+              ✓ Available ({product.stock})
+            </span>
+          ) : (
+            <span className="card-photo-stock-badge out-of-stock">
+              Out of Stock
+            </span>
+          )}
+        </div>
+
         {onToggleWishlist && (
           <button
             type="button"
@@ -43,7 +60,7 @@ export default function ProductCard({
               onToggleWishlist(product.id);
             }}
           >
-            <svg viewBox="0 0 24 24" width="18" height="18" fill={isWishlisted ? '#ef4444' : 'none'} stroke={isWishlisted ? '#ef4444' : '#374151'} strokeWidth="2">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill={isWishlisted ? '#ef4444' : 'none'} stroke={isWishlisted ? '#ef4444' : '#374151'} strokeWidth="2">
               <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
             </svg>
           </button>
@@ -52,52 +69,27 @@ export default function ProductCard({
 
       <div className="card-body">
         <div className="card-meta-top">
-          <span className="card-brand">SHOPKART</span>
-          {product.categoryName && (
-            <span className="card-category-pill">{product.categoryName}</span>
-          )}
-        </div>
-
-        <h3 className="product-title">{product.name}</h3>
-        <p className="product-desc">{product.description}</p>
-
-        {/* Rating, only shown if available */}
-        {hasRating && (
-          <div className="card-rating-row">
-            <span className="card-star-badge">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', minWidth: 0 }}>
+            <span className="card-brand">SHOPKART</span>
+            {product.categoryName && (
+              <span className="card-category-pill">{product.categoryName}</span>
+            )}
+          </div>
+          {hasRating && (
+            <span className="card-star-badge" title={`${Number(product.reviewCount || 0)} reviews`}>
               <span>★</span> {Number(product.rating).toFixed(1)}
             </span>
-            {product.reviewCount != null && Number(product.reviewCount) > 0 && (
-              <span className="card-rating-count">
-                ({Number(product.reviewCount).toLocaleString()})
-              </span>
-            )}
-            <span className="card-assured-tag">Assured</span>
-          </div>
-        )}
-
-        {/* Selling Price, MRP with Strikethrough & Real Calculated Discount */}
-        <div className="card-pricing">
-          <span className="price-text">₹{sellingPrice.toFixed(2)}</span>
-          {hasMrp && (
-            <span className="mrp-text">
-              <del>₹{originalPrice.toFixed(2)}</del>
-            </span>
-          )}
-          {discountPercent > 0 && (
-            <span className="card-discount-pill">{discountPercent}% OFF</span>
           )}
         </div>
 
-        {/* Clean Stock Status Below Photo */}
-        <div className="card-stock-row">
-          {product.stock > 0 ? (
-            <span className="card-stock-pill in-stock">
-              ● In Stock ({product.stock} left)
-            </span>
-          ) : (
-            <span className="card-stock-pill out-of-stock">
-              ● Out of Stock
+        <h3 className="product-title" title={product.name}>{product.name}</h3>
+
+        {/* Compact Selling Price & MRP */}
+        <div className="card-pricing">
+          <span className="price-text">₹{sellingPrice.toFixed(0)}</span>
+          {hasMrp && (
+            <span className="mrp-text">
+              <del>₹{originalPrice.toFixed(0)}</del>
             </span>
           )}
         </div>
@@ -109,7 +101,7 @@ export default function ProductCard({
             onClick={() => onAddToCart(product.id)}
             disabled={product.stock <= 0}
           >
-            🛒 Add to Cart
+            🛒 Add
           </button>
           <button
             type="button"

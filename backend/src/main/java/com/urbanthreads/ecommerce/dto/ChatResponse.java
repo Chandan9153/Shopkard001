@@ -11,6 +11,7 @@ public class ChatResponse {
     private List<ProductResponse> products;
     private List<String> quickReplies;
     private List<String> supportOptions;
+    private String engine;
 
     public ChatResponse() {}
 
@@ -50,4 +51,7 @@ public class ChatResponse {
 
     public List<String> getSupportOptions() { return supportOptions; }
     public void setSupportOptions(List<String> supportOptions) { this.supportOptions = supportOptions; }
+
+    public String getEngine() { return engine; }
+    public void setEngine(String engine) { this.engine = engine; }
 }

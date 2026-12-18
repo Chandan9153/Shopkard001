@@ -1,6 +1,5 @@
 package com.urbanthreads.ecommerce.service;
 
-import com.urbanthreads.ecommerce.dto.AuthResponse;
 import com.urbanthreads.ecommerce.dto.LoginRequest;
 import com.urbanthreads.ecommerce.dto.RegisterRequest;
 import com.urbanthreads.ecommerce.dto.UserResponse;
@@ -108,9 +107,41 @@ public class AuthService {
         }
     }
 
+    @Transactional
+    public String changePassword(String username, String currentPassword, String newPassword) {
+        User user = getUserByUsername(username);
+        if (currentPassword == null || !passwordEncoder.matches(currentPassword, user.getPassword())) {
+            throw new IllegalArgumentException("Current password is incorrect");
+        }
+        if (newPassword == null || newPassword.length() < 6) {
+            throw new IllegalArgumentException("New password must have at least 6 characters");
+        }
+        if (passwordEncoder.matches(newPassword, user.getPassword())) {
+            throw new IllegalArgumentException("New password must be different from your current password");
+        }
+        updatePasswordForUser(user, newPassword);
+        return issueTokenForUser(user);
+    }
+
+    @Transactional
+    public void updatePasswordForUser(User user, String newPassword) {
+        user.setPassword(passwordEncoder.encode(newPassword));
+        user.setMustChangePassword(false);
+        userRepository.save(user);
+        jwtTokenRepository.deleteByUser(user);
+    }
+
     public User getUserByUsername(String username) {
         return userRepository.findByUsername(username)
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + username));
+    }
+
+    public User getUserByIdentifierOrThrow(String identifier) {
+        User user = findByUsernameOrEmail(identifier);
+        if (user == null) {
+            throw new IllegalArgumentException("No account found for that username or email");
+        }
+        return user;
     }
 
     public UserResponse getUserResponseByIdentifier(String identifier) {
@@ -126,12 +157,14 @@ public class AuthService {
     }
 
     private UserResponse toUserResponse(User user) {
-        return new UserResponse(
+        UserResponse dto = new UserResponse(
                 user.getUserId(),
                 user.getUsername(),
                 user.getEmail(),
                 user.getRole().name(),
                 user.getCreatedAt()
         );
+        dto.setMustChangePassword(Boolean.TRUE.equals(user.getMustChangePassword()));
+        return dto;
     }
 }

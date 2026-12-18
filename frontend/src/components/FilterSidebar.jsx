@@ -68,9 +68,10 @@ export default function FilterSidebar({
               type="button"
               className="fk-desktop-min-btn"
               onClick={onMinimizeDesktop}
-              title="Minimize Filters"
+              title="Close Filters"
+              aria-label="Close filters"
             >
-              «
+              ✕
             </button>
           )}
           <button

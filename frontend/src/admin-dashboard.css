@@ -304,6 +304,24 @@
   border: 2px solid #ffffff;
 }
 
+.admin-notif-count-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9999px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 0.65rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #ffffff;
+}
+
 .admin-user-pill {
   display: flex;
   align-items: center;
@@ -1239,6 +1257,11 @@
   border-bottom: none;
 }
 
+.admin-notif-item.unread {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+}
+
 .admin-skeleton-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -1296,3 +1319,75 @@
 .status-badge-chip.shipped { background: #fef3c7; color: #92400e; }
 .status-badge-chip.delivered { background: #dcfce7; color: #166534; }
 .status-badge-chip.cancelled { background: #fee2e2; color: #b91c1c; }
+
+/* Left Sidebar Compact Day / Month / Year Quick Filter */
+.admin-period-pills-row {
+  list-style: none;
+  padding: 0.2rem 0.25rem 0.35rem;
+}
+
+.admin-period-pills {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.32rem;
+  background: #f1f5f9;
+  padding: 0.25rem;
+  border-radius: 10px;
+}
+
+.admin-period-pill-btn {
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 0.34rem 0.25rem;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.admin-period-pill-btn:hover {
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.admin-period-pill-btn.active {
+  background: #1e2433;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(30, 36, 51, 0.25);
+}
+
+/* Header & Ranking Period Segmented Controls */
+.chart-toggle-group {
+  display: inline-flex;
+  align-items: center;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  padding: 0.2rem;
+  gap: 0.2rem;
+}
+
+.chart-toggle-btn {
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.3rem 0.65rem;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.chart-toggle-btn:hover {
+  color: #0f172a;
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.chart-toggle-btn.active {
+  background: #1e2433;
+  color: #ffffff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.18);
+}

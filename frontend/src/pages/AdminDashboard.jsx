@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../services/api';
 import AdminOverviewSection from '../components/admin/AdminOverviewSection';
@@ -18,6 +18,7 @@ export default function AdminDashboard({ navigateTo }) {
   }, [currentUser, navigateTo]);
 
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [dashboardPeriod, setDashboardPeriod] = useState('all'); // 'all' | 'day' | 'month' | 'year'
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -105,6 +106,7 @@ export default function AdminDashboard({ navigateTo }) {
   const [customers, setCustomers] = useState([]);
   const [customerSearch, setCustomerSearch] = useState('');
   const [customerDetail, setCustomerDetail] = useState(null);
+  const [loadingCustomerId, setLoadingCustomerId] = useState(null);
 
   // Analytics
   const [reportType, setReportType] = useState('daily');
@@ -170,20 +172,67 @@ export default function AdminDashboard({ navigateTo }) {
     active: true,
   });
 
+  // Customer Support Queries & Admin Security Password state
+  const [customerQueries, setCustomerQueries] = useState([]);
+  const [queryReplyDrafts, setQueryReplyDrafts] = useState({});
+  const [replyingQueryId, setReplyingQueryId] = useState(null);
+  const [adminPwForm, setAdminPwForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [savingAdminPw, setSavingAdminPw] = useState(false);
+
   const [toast, setToast] = useState(null);
+  const [orderNotifications, setOrderNotifications] = useState([]);
+  const [unreadOrderNotifs, setUnreadOrderNotifs] = useState(0);
+  const latestNotifIdRef = useRef(0);
+
   const showToast = (msg, type = 'success') => {
     setToast({ msg, type });
-    setTimeout(() => setToast(null), 3500);
+    setTimeout(() => setToast(null), 4000);
+  };
+
+  const loadOrderNotifications = useCallback(async (isPoll = false) => {
+    const res = await apiRequest('/admin/notifications');
+    if (res.ok && res.data) {
+      const list = Array.isArray(res.data.notifications) ? res.data.notifications : [];
+      const unread = Number(res.data.unreadCount || 0);
+      const topNotif = list[0];
+      if (isPoll && topNotif && topNotif.id > latestNotifIdRef.current && latestNotifIdRef.current > 0) {
+        showToast(`🔔 ${topNotif.title}: ${topNotif.message}`);
+        apiRequest('/admin/overview').then((ov) => ov.ok && ov.data && setOverview(ov.data));
+        apiRequest('/admin/orders').then((ord) => ord.ok && Array.isArray(ord.data) && setAllOrders(ord.data));
+      }
+      if (topNotif) {
+        latestNotifIdRef.current = topNotif.id;
+      }
+      setOrderNotifications(list);
+      setUnreadOrderNotifs(unread);
+    }
+  }, []);
+
+  const handleMarkNotifRead = async (notifId) => {
+    const res = await apiRequest(`/admin/notifications/${notifId}/read`, { method: 'PUT' });
+    if (res.ok && res.data) {
+      setOrderNotifications(res.data.notifications || []);
+      setUnreadOrderNotifs(Number(res.data.unreadCount || 0));
+    }
+  };
+
+  const handleMarkAllNotifsRead = async () => {
+    const res = await apiRequest('/admin/notifications/read-all', { method: 'PUT' });
+    if (res.ok && res.data) {
+      setOrderNotifications(res.data.notifications || []);
+      setUnreadOrderNotifs(0);
+    }
   };
 
   const loadCoreDashboardData = useCallback(async () => {
     setOverviewLoading(true);
     setOverviewError('');
-    const [ovRes, pRes, cRes, oRes] = await Promise.all([
+    const [ovRes, pRes, cRes, oRes, nRes] = await Promise.all([
       apiRequest('/admin/overview'),
       apiRequest('/api/products'),
       apiRequest('/admin/categories'),
       apiRequest('/admin/orders'),
+      apiRequest('/admin/notifications'),
     ]);
 
     if (ovRes.ok && ovRes.data) {
@@ -200,14 +249,25 @@ export default function AdminDashboard({ navigateTo }) {
     if (oRes.ok && Array.isArray(oRes.data)) {
       setAllOrders(oRes.data);
     }
+    if (nRes.ok && nRes.data) {
+      const list = Array.isArray(nRes.data.notifications) ? nRes.data.notifications : [];
+      if (list[0]) {
+        latestNotifIdRef.current = list[0].id;
+      }
+      setOrderNotifications(list);
+      setUnreadOrderNotifs(Number(nRes.data.unreadCount || 0));
+    }
     setOverviewLoading(false);
   }, []);
 
   useEffect(() => {
-    if (currentUser?.role === 'ADMIN') {
-      loadCoreDashboardData();
-    }
-  }, [currentUser, loadCoreDashboardData]);
+    if (currentUser?.role !== 'ADMIN') return;
+    loadCoreDashboardData();
+    const timer = setInterval(() => {
+      loadOrderNotifications(true);
+    }, 12000);
+    return () => clearInterval(timer);
+  }, [currentUser, loadCoreDashboardData, loadOrderNotifications]);
 
   // Debounced Global Admin Search
   useEffect(() => {
@@ -247,6 +307,8 @@ export default function AdminDashboard({ navigateTo }) {
       });
     } else if (activeTab === 'chatbot') {
       fetchChatbotAdminData();
+    } else if (activeTab === 'queries') {
+      fetchCustomerQueries();
     } else if (activeTab === 'reports') {
       fetchReportsAndAudit();
     }
@@ -273,6 +335,61 @@ export default function AdminDashboard({ navigateTo }) {
     ]);
     if (chatRes.ok && chatRes.data) setChatOverview(chatRes.data);
     if (faqRes.ok && Array.isArray(faqRes.data)) setFaqs(faqRes.data);
+  };
+
+  const fetchCustomerQueries = async () => {
+    const res = await apiRequest('/admin/queries');
+    if (res.ok && Array.isArray(res.data)) {
+      setCustomerQueries(res.data);
+    }
+  };
+
+  const handleReplyCustomerQuery = async (queryId) => {
+    const draft = (queryReplyDrafts[queryId] || '').trim();
+    if (!draft) {
+      showToast('Please write a reply before sending', 'error');
+      return;
+    }
+    setReplyingQueryId(queryId);
+    const res = await apiRequest(`/admin/queries/${queryId}/reply`, {
+      method: 'PUT',
+      body: JSON.stringify({ adminReply: draft, status: 'ANSWERED' }),
+    });
+    setReplyingQueryId(null);
+    if (res.ok) {
+      showToast('Reply sent to customer');
+      setQueryReplyDrafts((prev) => ({ ...prev, [queryId]: '' }));
+      fetchCustomerQueries();
+    } else {
+      showToast(res.error || 'Could not send reply', 'error');
+    }
+  };
+
+  const handleChangeAdminPassword = async (e) => {
+    e.preventDefault();
+    if (adminPwForm.newPassword.length < 6) {
+      showToast('New password must have at least 6 characters', 'error');
+      return;
+    }
+    if (adminPwForm.newPassword !== adminPwForm.confirmPassword) {
+      showToast('New password and confirm password must match', 'error');
+      return;
+    }
+    setSavingAdminPw(true);
+    const res = await apiRequest('/api/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({
+        currentPassword: adminPwForm.currentPassword,
+        newPassword: adminPwForm.newPassword,
+      }),
+    });
+    setSavingAdminPw(false);
+    if (res.ok) {
+      showToast('Admin password updated successfully');
+      setAdminPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+    } else {
+      showToast(res.error || 'Failed to update admin password', 'error');
+    }
   };
 
   const fetchReportsAndAudit = async () => {
@@ -445,7 +562,9 @@ export default function AdminDashboard({ navigateTo }) {
   };
 
   const openCustomerDetailModal = async (userId) => {
+    setLoadingCustomerId(userId);
     const res = await apiRequest(`/admin/customers/${userId}`);
+    setLoadingCustomerId(null);
     if (res.ok && res.data) {
       setCustomerDetail(res.data);
     } else {
@@ -453,16 +572,20 @@ export default function AdminDashboard({ navigateTo }) {
     }
   };
 
-  const handleResetCustomerPassword = async (userId, newPassword) => {
+  const handleResetCustomerPassword = async (userId, newPassword, options = {}) => {
     const res = await apiRequest(`/admin/customers/${userId}/reset-password`, {
       method: 'POST',
-      body: JSON.stringify({ newPassword }),
+      body: JSON.stringify({
+        newPassword,
+        autoGenerate: Boolean(options.autoGenerate),
+        sendEmail: Boolean(options.sendEmail),
+      }),
     });
     if (res.ok) {
-      showToast(res.data?.message || 'Customer password updated');
-      return { ok: true };
+      showToast(res.data?.message || 'Temporary password ready to send');
+      return { ok: true, data: res.data };
     }
-    showToast(res.error || 'Could not reset password', 'error');
+    showToast(res.error || 'Could not set temporary password', 'error');
     return { ok: false, error: res.error };
   };
 
@@ -650,7 +773,7 @@ export default function AdminDashboard({ navigateTo }) {
     {
       heading: 'Overview',
       items: [
-        { key: 'dashboard', icon: '▦', label: 'Dashboard' },
+        { key: 'dashboard', period: 'all', icon: '▦', label: 'Dashboard' },
         { key: 'analytics', icon: '📊', label: 'Analytics' },
       ],
     },
@@ -671,14 +794,18 @@ export default function AdminDashboard({ navigateTo }) {
         { key: 'coupons', icon: '🎟️', label: 'Coupons' },
         { key: 'payments', icon: '💳', label: 'Payments' },
         { key: 'chatbot', icon: '💬', label: 'Chatbot & FAQs', badge: chatOverview.openUnansweredCount > 0 ? chatOverview.openUnansweredCount : null },
-        { key: 'help-settings', icon: '🛟', label: 'Help Settings' },
+        { key: 'queries', icon: '📩', label: 'Customer Queries', badge: customerQueries.filter((q) => q.status === 'OPEN').length || null },
+        { key: 'help-settings', icon: '🛟', label: 'Help & Security' },
         { key: 'reports', icon: '📋', label: 'Reports Log' },
       ],
     },
   ];
 
-  const selectTab = (key) => {
+  const selectTab = (key, periodOverride = null) => {
     setActiveTab(key);
+    if (periodOverride) {
+      setDashboardPeriod(periodOverride);
+    }
     setMobileMenuOpen(false);
   };
 
@@ -725,19 +852,50 @@ export default function AdminDashboard({ navigateTo }) {
             {navSections.map((sec) => (
               <React.Fragment key={sec.heading}>
                 <li className="admin-nav-section-label">{sec.heading}</li>
-                {sec.items.map((item) => (
-                  <li
-                    key={item.key}
-                    className={`admin-nav-item ${activeTab === item.key ? 'active' : ''}`}
-                    onClick={() => selectTab(item.key)}
-                  >
-                    <span className="admin-nav-left">
-                      <span className="admin-nav-icon">{item.icon}</span>
-                      <span>{item.label}</span>
-                    </span>
-                    {item.badge != null && <span className="admin-nav-badge">{item.badge}</span>}
-                  </li>
-                ))}
+                {sec.items.map((item) => {
+                  const targetTab = item.tab || item.key;
+                  const isActive = item.period
+                    ? activeTab === 'dashboard' && dashboardPeriod === item.period
+                    : activeTab === item.key;
+                  return (
+                    <React.Fragment key={item.key}>
+                      <li
+                        className={`admin-nav-item ${isActive ? 'active' : ''}`}
+                        onClick={() => selectTab(targetTab, item.period || null)}
+                      >
+                        <span className="admin-nav-left">
+                          <span className="admin-nav-icon">{item.icon}</span>
+                          <span>{item.label}</span>
+                        </span>
+                        {item.badge != null && <span className="admin-nav-badge">{item.badge}</span>}
+                      </li>
+                      {item.key === 'dashboard' && (
+                        <li className="admin-period-pills-row">
+                          <div className="admin-period-pills" role="group" aria-label="Sales period filter">
+                            {[
+                              { key: 'day', label: 'Day' },
+                              { key: 'month', label: 'Month' },
+                              { key: 'year', label: 'Year' },
+                            ].map((p) => (
+                              <button
+                                key={p.key}
+                                type="button"
+                                className={`admin-period-pill-btn ${activeTab === 'dashboard' && dashboardPeriod === p.key ? 'active' : ''}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  selectTab('dashboard', p.key);
+                                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                                }}
+                              >
+                                {p.label}
+                              </button>
+                            ))}
+                          </div>
+                        </li>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
               </React.Fragment>
             ))}
             <li className="admin-nav-item" onClick={() => navigateTo('home')}>
@@ -851,18 +1009,74 @@ export default function AdminDashboard({ navigateTo }) {
               <div className="admin-notif-wrap">
                 <div
                   className="admin-icon-btn"
-                  title={`${overview.lowStockCount || 0} low stock & ${overview.outOfStockCount || 0} out of stock`}
-                  onClick={() => setNotifOpen((prev) => !prev)}
+                  title={`${unreadOrderNotifs} new order notification(s) & ${overview.lowStockCount || 0} stock alerts`}
+                  onClick={() => {
+                    setNotifOpen((prev) => !prev);
+                    loadOrderNotifications(false);
+                  }}
                 >
                   <span>🔔</span>
-                  {(overview.lowStockCount > 0 || overview.outOfStockCount > 0) && (
+                  {unreadOrderNotifs > 0 ? (
+                    <span className="admin-notif-count-badge">{unreadOrderNotifs > 9 ? '9+' : unreadOrderNotifs}</span>
+                  ) : (overview.lowStockCount > 0 || overview.outOfStockCount > 0) && (
                     <span className="admin-badge-dot"></span>
                   )}
                 </div>
                 {notifOpen && (
-                  <div className="admin-notif-popover">
+                  <div className="admin-notif-popover" style={{ width: '360px', maxHeight: '78vh', overflowY: 'auto' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                      <strong style={{ fontSize: '0.86rem' }}>Stock Alerts ({overview.lowStockCount + overview.outOfStockCount})</strong>
+                      <strong style={{ fontSize: '0.86rem' }}>🛒 Customer Order Alerts ({unreadOrderNotifs} new)</strong>
+                      {unreadOrderNotifs > 0 && (
+                        <button
+                          type="button"
+                          className="btn btn-outline"
+                          style={{ padding: '0.18rem 0.5rem', fontSize: '0.72rem' }}
+                          onClick={handleMarkAllNotifsRead}
+                        >
+                          Mark All Read
+                        </button>
+                      )}
+                    </div>
+
+                    {orderNotifications.length === 0 ? (
+                      <div style={{ fontSize: '0.8rem', color: '#64748b', marginBottom: '0.75rem' }}>
+                        No customer order notifications yet. New orders will alert you here automatically!
+                      </div>
+                    ) : (
+                      <div style={{ marginBottom: '0.85rem' }}>
+                        {orderNotifications.slice(0, 8).map((n) => (
+                          <div
+                            key={n.id}
+                            className={`admin-notif-item ${!n.readByAdmin ? 'unread' : ''}`}
+                            style={{ cursor: 'pointer', borderRadius: '8px', padding: '0.55rem 0.6rem', marginBottom: '0.3rem' }}
+                            onClick={() => {
+                              if (!n.readByAdmin) handleMarkNotifRead(n.id);
+                              setNotifOpen(false);
+                              openOrderDetailModal(n.orderId);
+                            }}
+                          >
+                            <div style={{ minWidth: 0 }}>
+                              <div style={{ fontWeight: 700, fontSize: '0.82rem', color: '#111827' }}>
+                                {!n.readByAdmin && <span style={{ color: '#ef4444', marginRight: '0.3rem' }}>●</span>}
+                                {n.title}
+                              </div>
+                              <div style={{ fontSize: '0.77rem', color: '#374151' }}>{n.message}</div>
+                              <small style={{ color: '#6b7280', fontSize: '0.71rem' }}>
+                                {n.createdAt ? new Date(n.createdAt).toLocaleString('en-IN') : ''}
+                              </small>
+                            </div>
+                            <span style={{ color: '#4f46e5', fontWeight: 700, fontSize: '0.75rem', flexShrink: 0 }}>
+                              View →
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <hr style={{ margin: '0.5rem 0', border: 'none', borderTop: '1px solid #e2e8f0' }} />
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                      <strong style={{ fontSize: '0.84rem' }}>⚠️ Stock Alerts ({overview.lowStockCount + overview.outOfStockCount})</strong>
                       <button
                         type="button"
                         className="btn btn-outline"
@@ -875,7 +1089,7 @@ export default function AdminDashboard({ navigateTo }) {
                     {(overview.lowStock || []).length === 0 ? (
                       <div style={{ fontSize: '0.8rem', color: '#059669' }}>All SKUs have healthy inventory.</div>
                     ) : (
-                      overview.lowStock.slice(0, 5).map((item) => (
+                      overview.lowStock.slice(0, 4).map((item) => (
                         <div key={item.id} className="admin-notif-item">
                           <div>
                             <div style={{ fontWeight: 600 }}>{item.name}</div>
@@ -971,11 +1185,14 @@ export default function AdminDashboard({ navigateTo }) {
               overviewLoading={overviewLoading}
               overviewError={overviewError}
               exportingFormat={exportingFormat}
+              dashboardPeriod={dashboardPeriod}
+              onChangeDashboardPeriod={setDashboardPeriod}
               onReload={loadCoreDashboardData}
               onDownloadReport={handleDownloadReport}
               onSelectTab={selectTab}
               onOrderStatusChange={handleOrderStatusChange}
               onOpenOrderDetail={openOrderDetailModal}
+              onOpenCustomerDetail={openCustomerDetailModal}
               onOpenRestockModal={openRestockModal}
             />
           )}
@@ -1269,11 +1486,12 @@ export default function AdminDashboard({ navigateTo }) {
                         <tr>
                           <th>Customer</th>
                           <th>Email &amp; Phone</th>
+                          <th>Password</th>
                           <th>Orders &amp; Items</th>
                           <th>Bag / Wishlist</th>
                           <th>Total Spent</th>
                           <th>Primary Address</th>
-                          <th>Profile</th>
+                          <th>Actions</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1290,6 +1508,11 @@ export default function AdminDashboard({ navigateTo }) {
                               <small style={{ color: '#64748b' }}>{c.phone && c.phone !== '-' ? `📞 ${c.phone}` : 'No phone saved'}</small>
                             </td>
                             <td>
+                              <span className="status-badge-chip delivered">
+                                {c.passwordProtected === false ? 'Not Set' : '🔐 Encrypted'}
+                              </span>
+                            </td>
+                            <td>
                               <strong>{c.orderCount} orders</strong>
                               <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{c.totalItemsBought || 0} items bought</div>
                             </td>
@@ -1299,13 +1522,25 @@ export default function AdminDashboard({ navigateTo }) {
                             <td><strong>₹{Number(c.totalSpent || 0).toFixed(2)}</strong></td>
                             <td style={{ maxWidth: '250px', fontSize: '0.8rem', color: '#475569' }}>{c.primaryAddress}</td>
                             <td>
-                              <button
-                                type="button"
-                                className="btn-save-stock"
-                                onClick={(e) => { e.stopPropagation(); openCustomerDetailModal(c.userId); }}
-                              >
-                                View All Details
-                              </button>
+                              <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                                <button
+                                  type="button"
+                                  className="btn-save-stock"
+                                  disabled={loadingCustomerId === c.userId}
+                                  onClick={(e) => { e.stopPropagation(); openCustomerDetailModal(c.userId); }}
+                                >
+                                  {loadingCustomerId === c.userId ? 'Loading...' : 'View All Details'}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-outline"
+                                  style={{ padding: '0.28rem 0.55rem', fontSize: '0.75rem' }}
+                                  disabled={loadingCustomerId === c.userId}
+                                  onClick={(e) => { e.stopPropagation(); openCustomerDetailModal(c.userId); }}
+                                >
+                                  🔑 Set Password
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         ))}
@@ -1722,31 +1957,135 @@ export default function AdminDashboard({ navigateTo }) {
             </div>
           )}
 
-          {/* ==================== TAB: HELP SETTINGS ==================== */}
+          {/* ==================== TAB: CUSTOMER QUERIES ==================== */}
+          {activeTab === 'queries' && (
+            <div className="admin-view-body">
+              <div className="admin-view-header">
+                <h1 className="admin-page-title">Customer Queries &amp; Questions ({customerQueries.length})</h1>
+                <button type="button" className="btn btn-outline" onClick={fetchCustomerQueries}>↻ Refresh</button>
+              </div>
+              {customerQueries.length === 0 ? (
+                <div className="admin-state-box">No customer support questions received yet.</div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                  {customerQueries.map((q) => (
+                    <div key={q.id} className="dashboard-card">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.4rem' }}>
+                        <div>
+                          <span className="status-badge-chip placed">{q.category}</span>{' '}
+                          <strong style={{ fontSize: '0.96rem' }}>{q.subject}</strong>
+                          {q.orderId && <span style={{ marginLeft: '0.5rem', fontSize: '0.8rem', color: '#64748b' }}>Order: {q.orderId}</span>}
+                        </div>
+                        <span className={`status-badge-chip ${q.status === 'ANSWERED' ? 'delivered' : 'shipped'}`}>
+                          {q.status}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '0.82rem', color: '#64748b', marginBottom: '0.45rem' }}>
+                        From: <b>{q.username}</b> ({q.email}) • {q.createdAt ? new Date(q.createdAt).toLocaleString('en-IN') : '-'}
+                      </div>
+                      <p style={{ margin: '0 0 0.65rem', fontSize: '0.9rem', color: '#1e293b' }}>{q.question}</p>
+
+                      {q.adminReply && (
+                        <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '8px', padding: '0.55rem 0.8rem', marginBottom: '0.65rem', fontSize: '0.84rem', color: '#065f46' }}>
+                          <strong>Replied ({q.repliedBy || 'admin'}):</strong> {q.adminReply}
+                        </div>
+                      )}
+
+                      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                        <input
+                          type="text"
+                          className="form-control"
+                          style={{ flex: 1, minWidth: '240px' }}
+                          placeholder={q.adminReply ? 'Update your reply...' : 'Write reply to customer...'}
+                          value={queryReplyDrafts[q.id] ?? ''}
+                          onChange={(e) => setQueryReplyDrafts((prev) => ({ ...prev, [q.id]: e.target.value }))}
+                        />
+                        <button
+                          type="button"
+                          className="btn-admin-primary"
+                          disabled={replyingQueryId === q.id}
+                          onClick={() => handleReplyCustomerQuery(q.id)}
+                        >
+                          {replyingQueryId === q.id ? 'Sending...' : 'Send Reply'}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ==================== TAB: HELP SETTINGS & ADMIN SECURITY ==================== */}
           {activeTab === 'help-settings' && (
             <div className="admin-view-body">
               <div className="admin-view-header">
-                <h1 className="admin-page-title">Help & Support Settings</h1>
+                <h1 className="admin-page-title">Help Settings &amp; Admin Security</h1>
               </div>
-              <form onSubmit={handleSaveHelpSettings} className="dashboard-card" style={{ maxWidth: '580px' }}>
-                <div className="form-group">
-                  <label className="form-label">Store Brand Name</label>
-                  <input type="text" className="form-control" value={storeSettings.storeName || ''} onChange={(e) => setStoreSettings({ ...storeSettings, storeName: e.target.value })} />
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Support Contact Number</label>
-                  <input type="text" className="form-control" value={storeSettings.supportPhone || ''} onChange={(e) => setStoreSettings({ ...storeSettings, supportPhone: e.target.value })} />
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Support Email</label>
-                  <input type="email" className="form-control" value={storeSettings.supportEmail || ''} onChange={(e) => setStoreSettings({ ...storeSettings, supportEmail: e.target.value })} />
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Support Hours / Time</label>
-                  <input type="text" className="form-control" value={storeSettings.supportHours || ''} onChange={(e) => setStoreSettings({ ...storeSettings, supportHours: e.target.value })} />
-                </div>
-                <button type="submit" className="btn-admin-primary">Save Help Settings</button>
-              </form>
+              <div className="admin-split-grid">
+                <form onSubmit={handleSaveHelpSettings} className="dashboard-card">
+                  <h3 style={{ margin: '0 0 0.85rem' }}>🛟 Store Support Contact</h3>
+                  <div className="form-group">
+                    <label className="form-label">Store Brand Name</label>
+                    <input type="text" className="form-control" value={storeSettings.storeName || ''} onChange={(e) => setStoreSettings({ ...storeSettings, storeName: e.target.value })} />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Support Contact Number</label>
+                    <input type="text" className="form-control" value={storeSettings.supportPhone || ''} onChange={(e) => setStoreSettings({ ...storeSettings, supportPhone: e.target.value })} />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Support Email</label>
+                    <input type="email" className="form-control" value={storeSettings.supportEmail || ''} onChange={(e) => setStoreSettings({ ...storeSettings, supportEmail: e.target.value })} />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Support Hours / Time</label>
+                    <input type="text" className="form-control" value={storeSettings.supportHours || ''} onChange={(e) => setStoreSettings({ ...storeSettings, supportHours: e.target.value })} />
+                  </div>
+                  <button type="submit" className="btn-admin-primary">Save Help Settings</button>
+                </form>
+
+                <form onSubmit={handleChangeAdminPassword} className="dashboard-card">
+                  <h3 style={{ margin: '0 0 0.85rem' }}>🔐 Change Admin Password</h3>
+                  <div className="form-group">
+                    <label className="form-label">Current Password *</label>
+                    <input
+                      type="password"
+                      className="form-control"
+                      required
+                      value={adminPwForm.currentPassword}
+                      onChange={(e) => setAdminPwForm({ ...adminPwForm, currentPassword: e.target.value })}
+                      placeholder="Enter current admin password"
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">New Password * (min 6 characters)</label>
+                    <input
+                      type="password"
+                      className="form-control"
+                      required
+                      minLength={6}
+                      value={adminPwForm.newPassword}
+                      onChange={(e) => setAdminPwForm({ ...adminPwForm, newPassword: e.target.value })}
+                      placeholder="Enter new admin password"
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Confirm New Password *</label>
+                    <input
+                      type="password"
+                      className="form-control"
+                      required
+                      minLength={6}
+                      value={adminPwForm.confirmPassword}
+                      onChange={(e) => setAdminPwForm({ ...adminPwForm, confirmPassword: e.target.value })}
+                      placeholder="Re-enter new admin password"
+                    />
+                  </div>
+                  <button type="submit" className="btn-admin-primary" disabled={savingAdminPw}>
+                    {savingAdminPw ? 'Updating...' : 'Update Admin Password'}
+                  </button>
+                </form>
+              </div>
             </div>
           )}
 

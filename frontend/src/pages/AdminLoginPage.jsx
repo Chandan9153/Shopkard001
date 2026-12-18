@@ -5,6 +5,7 @@ export default function AdminLoginPage({ navigateTo }) {
   const { login, currentUser, checkAuth } = useAuth();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
 
@@ -13,7 +14,7 @@ export default function AdminLoginPage({ navigateTo }) {
     setError(null);
     setLoading(true);
 
-    const res = await login(username, password);
+    const res = await login(username.trim(), password);
     setLoading(false);
 
     if (res.success) {
@@ -52,15 +53,25 @@ export default function AdminLoginPage({ navigateTo }) {
 
         <div className="form-group">
           <label className="form-label">Password</label>
-          <input
-            type="password"
-            className="form-control"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            autoComplete="new-password"
-            placeholder="Enter admin password"
-          />
+          <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center' }}>
+            <input
+              type={showPassword ? 'text' : 'password'}
+              className="form-control"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              autoComplete="new-password"
+              placeholder="Enter admin password"
+            />
+            <button
+              type="button"
+              className="btn btn-outline"
+              style={{ padding: '0.55rem 0.75rem', fontSize: '0.8rem', whiteSpace: 'nowrap' }}
+              onClick={() => setShowPassword((prev) => !prev)}
+            >
+              {showPassword ? 'Hide' : 'Show'}
+            </button>
+          </div>
         </div>
 
         <button type="submit" className="btn btn-primary btn-block" disabled={loading}>

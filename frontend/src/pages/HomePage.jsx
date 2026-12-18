@@ -5,7 +5,7 @@ import { apiRequest } from '../services/api';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useWishlist } from '../context/WishlistContext';
-import { calculateDiscountPercent, handleImageError } from '../utils/productImage';
+import { calculateDiscountPercent, handleImageError, resolveProductImageUrl } from '../utils/productImage';
 
 const HERO_FASHION_IMAGE =
   'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&w=900&q=85';
@@ -101,8 +101,10 @@ export default function HomePage({ selectedCategory, onSelectCategory, onOpenPro
   const [searchTerm, setSearchTerm] = useState('');
   const [sortBy, setSortBy] = useState('relevance');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-  const [desktopFiltersVisible, setDesktopFiltersVisible] = useState(true);
+  const [desktopFiltersVisible, setDesktopFiltersVisible] = useState(false);
   const [visibleCount, setVisibleCount] = useState(24);
+  const [heroIndex, setHeroIndex] = useState(0);
+  const [heroPaused, setHeroPaused] = useState(false);
 
   const showNotification = (msg) => {
     setToastMessage(msg);
@@ -148,6 +150,74 @@ export default function HomePage({ selectedCategory, onSelectCategory, onOpenPro
     const extras = categories.filter((c) => !CATEGORY_ORDER.includes(c.categoryName));
     return [...ordered, ...extras];
   }, [categories]);
+
+  // Curated rotating New Season hero spotlight: prioritizes Saree, Trending Men, Women, Ethnic, Streetwear & Winter with unique images
+  const heroProducts = useMemo(() => {
+    const inStock = products.filter((p) => Number(p.stock) > 0);
+    const pool = inStock.length > 0 ? inStock : products;
+    if (pool.length === 0) return [];
+
+    const getPrimaryImg = (p) =>
+      resolveProductImageUrl(p.imageUrls?.[0] || p.images?.[0] || p.imageUrl || '');
+    const getBaseImgKey = (url) => (url || '').split('?')[0];
+
+    const picked = [];
+    const seenIds = new Set();
+    const seenImages = new Set();
+
+    const tryAdd = (matcher) => {
+      const candidate = pool.find((p) => {
+        const pid = p.id ?? p.productId;
+        if (seenIds.has(pid)) return false;
+        const imgKey = getBaseImgKey(getPrimaryImg(p));
+        if (!imgKey || seenImages.has(imgKey)) return false;
+        return matcher(p);
+      });
+      if (candidate) {
+        const pid = candidate.id ?? candidate.productId;
+        seenIds.add(pid);
+        seenImages.add(getBaseImgKey(getPrimaryImg(candidate)));
+        picked.push(candidate);
+      }
+    };
+
+    tryAdd((p) => (p.name || '').toLowerCase().includes('saree'));
+    tryAdd((p) => p.categoryName === 'Men' && (p.name || '').toLowerCase().includes('jacket'));
+    tryAdd((p) => p.categoryName === 'Women');
+    tryAdd((p) => p.categoryName === 'Men');
+    tryAdd((p) => p.categoryName === 'Ethnic Wear');
+    tryAdd((p) => p.categoryName === 'Hoodies & Tees');
+    tryAdd((p) => p.categoryName === 'Winter Wear');
+
+    // Fill remaining up to 6 with diverse unique images
+    for (const p of pool) {
+      if (picked.length >= 6) break;
+      tryAdd(() => true);
+    }
+    return picked;
+  }, [products]);
+
+  useEffect(() => {
+    setHeroIndex(0);
+  }, [heroProducts.length]);
+
+  useEffect(() => {
+    if (heroProducts.length <= 1 || heroPaused) return undefined;
+    const timer = setInterval(() => {
+      setHeroIndex((prev) => (prev + 1) % heroProducts.length);
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [heroProducts.length, heroPaused]);
+
+  const activeHeroProduct = heroProducts.length > 0 ? heroProducts[heroIndex % heroProducts.length] : null;
+  const activeHeroDiscount = activeHeroProduct
+    ? calculateDiscountPercent(activeHeroProduct.price, activeHeroProduct.originalPrice)
+    : 0;
+  const activeHeroImage = activeHeroProduct
+    ? resolveProductImageUrl(
+        activeHeroProduct.imageUrls?.[0] || activeHeroProduct.images?.[0] || activeHeroProduct.imageUrl
+      )
+    : HERO_FASHION_IMAGE;
 
   const activeFilterCount = useMemo(() => {
     let count = 0;
@@ -297,27 +367,116 @@ export default function HomePage({ selectedCategory, onSelectCategory, onOpenPro
         </div>
       )}
 
-      {/* Hero Banner */}
+      {/* Classic Hero Banner with 2s Interactive Sale Image Showcase */}
       <div className="hero-banner">
         <div className="hero-content">
-          <span className="badge" style={{ background: '#b45309', marginBottom: '0.75rem' }}>
-            NEW SEASON 2026
-          </span>
+          <div className="hero-badge-row">
+            <span className="badge" style={{ background: '#b45309' }}>
+              NEW SEASON 2026
+            </span>
+            <button
+              type="button"
+              className="hero-sale-chip"
+              onClick={() => {
+                onSelectCategory('All');
+                setFilters((prev) => ({ ...prev, minDiscount: 30 }));
+                setSortBy('discount-desc');
+              }}
+              title="Browse Sale Items"
+            >
+              🔥 SALE UP TO 50% OFF
+            </button>
+          </div>
+
           <h1>New Styles for Every Day</h1>
           <p>
             Shop men's and women's fashion with clear prices, sizes, ratings, and fabric details. Click any product to see more photos and details.
           </p>
-          <button className="btn btn-accent" onClick={() => onSelectCategory('All')}>
-            Shop The Collection
-          </button>
+
+          <div className="hero-cta-group">
+            <button
+              type="button"
+              className="btn btn-accent"
+              onClick={() => {
+                onSelectCategory('All');
+                setFilters(DEFAULT_FILTERS);
+              }}
+            >
+              Shop The Collection
+            </button>
+          </div>
         </div>
 
-        <div className="hero-visual">
-          <img
-            src={HERO_FASHION_IMAGE}
-            alt="Curated fashion apparel collection"
-            onError={handleImageError}
-          />
+        <div
+          className="hero-showcase-right"
+          onMouseEnter={() => setHeroPaused(true)}
+          onMouseLeave={() => setHeroPaused(false)}
+        >
+          <div
+            className="hero-visual hero-visual-clickable"
+            onClick={() => activeHeroProduct && onOpenProduct && onOpenProduct(activeHeroProduct)}
+            title={activeHeroProduct ? `View & Buy ${activeHeroProduct.name}` : 'Explore collection'}
+          >
+            <img
+              key={activeHeroImage}
+              src={activeHeroImage}
+              alt={activeHeroProduct ? activeHeroProduct.name : 'Curated fashion apparel collection'}
+              className="hero-fade-in"
+              onError={handleImageError}
+            />
+            <span className="hero-img-discount-tag">
+              {activeHeroDiscount > 0 ? `${activeHeroDiscount}% OFF` : 'UP TO 50% OFF'}
+              {activeHeroProduct?.categoryName ? ` • ${activeHeroProduct.categoryName === 'Men' ? '🔥 Trending Men' : activeHeroProduct.categoryName}` : ''}
+            </span>
+            {heroProducts.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  className="hero-nav-arrow prev"
+                  aria-label="Previous look"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setHeroIndex((prev) => (prev - 1 + heroProducts.length) % heroProducts.length);
+                  }}
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  className="hero-nav-arrow next"
+                  aria-label="Next look"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setHeroIndex((prev) => (prev + 1) % heroProducts.length);
+                  }}
+                >
+                  ›
+                </button>
+              </>
+            )}
+            {activeHeroProduct && (
+              <div className="hero-img-caption">
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '215px' }}>
+                  {activeHeroProduct.name} • <strong>₹{Number(activeHeroProduct.price).toLocaleString('en-IN')}</strong>
+                </span>
+                <span style={{ color: '#fde68a', fontWeight: 700, flexShrink: 0 }}>Shop →</span>
+              </div>
+            )}
+          </div>
+
+          {heroProducts.length > 1 && (
+            <div className="hero-dots-row" aria-label="Featured looks">
+              {heroProducts.map((item, idx) => (
+                <button
+                  key={item.id ?? item.productId ?? idx}
+                  type="button"
+                  className={`hero-dot ${idx === heroIndex % heroProducts.length ? 'active' : ''}`}
+                  aria-label={`Show ${item.name}`}
+                  onClick={() => setHeroIndex(idx)}
+                />
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
@@ -384,18 +543,24 @@ export default function HomePage({ selectedCategory, onSelectCategory, onOpenPro
             <div className="shop-toolbar-right">
               <button
                 type="button"
-                className="btn btn-outline fk-desktop-filter-trigger"
+                className={`btn btn-outline fk-desktop-filter-trigger ${desktopFiltersVisible ? 'active' : ''}`}
                 onClick={() => setDesktopFiltersVisible((prev) => !prev)}
+                aria-expanded={desktopFiltersVisible}
               >
-                {desktopFiltersVisible ? '« Hide Filters' : `⚙️ Show Filters${activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}`}
+                {desktopFiltersVisible
+                  ? `✕ Close Filters${activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}`
+                  : `⚙️ Filters${activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}`}
               </button>
 
               <button
                 type="button"
-                className="btn btn-outline fk-mobile-filter-trigger"
-                onClick={() => setMobileFiltersOpen(true)}
+                className={`btn btn-outline fk-mobile-filter-trigger ${mobileFiltersOpen ? 'active' : ''}`}
+                onClick={() => setMobileFiltersOpen((prev) => !prev)}
+                aria-expanded={mobileFiltersOpen}
               >
-                ⚙️ Filters {activeFilterCount > 0 ? `(${activeFilterCount})` : ''}
+                {mobileFiltersOpen
+                  ? `✕ Close Filters${activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}`
+                  : `⚙️ Filters${activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}`}
               </button>
 
               <span className="shop-results-count">

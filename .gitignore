@@ -1,6 +1,7 @@
 # Local secret files (never commit API keys)
 razorpay.properties
 .env
+backend/.env
 *.env.local
 
 # Database, logs & IDE files

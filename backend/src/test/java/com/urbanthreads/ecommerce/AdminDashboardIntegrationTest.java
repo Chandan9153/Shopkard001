@@ -8,7 +8,9 @@ import com.urbanthreads.ecommerce.service.*;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -32,10 +34,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@TestMethodOrder(MethodOrderer.MethodName.class)
 @TestPropertySource(properties = {
         "spring.datasource.url=jdbc:h2:mem:shopkart_admin_test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
+        "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.datasource.username=sa",
         "spring.datasource.password=",
+        "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
         "app.email.from=noreply@shopkart.test"
 })
 class AdminDashboardIntegrationTest {
@@ -45,6 +50,7 @@ class AdminDashboardIntegrationTest {
     @Autowired private CartService cartService;
     @Autowired private OtpService otpService;
     @Autowired private PaymentService paymentService;
+    @Autowired private CouponService couponService;
     @Autowired private ProductRepository productRepository;
     @Autowired private OrderRepository orderRepository;
     @Autowired private CheckoutOtpRepository otpRepository;
@@ -150,6 +156,14 @@ class AdminDashboardIntegrationTest {
         assertEquals(1L, ranked.getJSONObject(0).getLong("id"));
         assertEquals(3L, ranked.getJSONObject(0).getLong("totalSales"));
         assertTrue(ranked.getJSONObject(0).getLong("totalSales") >= ranked.getJSONObject(1).getLong("totalSales"));
+
+        // Verify Day / Month / Year Max -> Min ranking breakdown
+        JSONObject byPeriod = ov.getJSONObject("rankedProductsByPeriod");
+        for (String period : new String[]{"day", "month", "year", "all"}) {
+            JSONArray arr = byPeriod.getJSONArray(period);
+            assertEquals(1L, arr.getJSONObject(0).getLong("id"));
+            assertTrue(arr.getJSONObject(0).getLong("totalSales") >= arr.getJSONObject(1).getLong("totalSales"));
+        }
 
         // Order status change updates Customer's My Orders
         mockMvc.perform(put("/admin/orders/" + ord1 + "/status")
@@ -303,5 +317,217 @@ class AdminDashboardIntegrationTest {
                         .content("{\"username\":\"chandankumar\",\"password\":\"NewPass@456\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("ChandanKumar"));
+    }
+
+    @Test
+    void test7_userChangePasswordAndSupportQueriesWithAdminReply() throws Exception {
+        // Wrong current password rejected
+        mockMvc.perform(post("/api/auth/change-password")
+                        .header("Authorization", "Bearer " + customerJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"wrongpass\",\"newPassword\":\"Updated@123\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Current password is incorrect"));
+
+        // Valid change password succeeds and rotates password
+        mockMvc.perform(post("/api/auth/change-password")
+                        .header("Authorization", "Bearer " + customerJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"customer123\",\"newPassword\":\"Updated@123\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Password updated successfully"));
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"customer\",\"password\":\"Updated@123\"}"))
+                .andExpect(status().isOk());
+
+        // Restore original customer password cleanly
+        LoginRequest newLogin = new LoginRequest();
+        newLogin.setUsername("customer");
+        newLogin.setPassword("Updated@123");
+        String refreshedJwt = authService.login(newLogin);
+
+        mockMvc.perform(post("/api/auth/change-password")
+                        .header("Authorization", "Bearer " + refreshedJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"Updated@123\",\"newPassword\":\"customer123\"}"))
+                .andExpect(status().isOk());
+
+        // Customer submits a query/question to Admin
+        LoginRequest finalLogin = new LoginRequest();
+        finalLogin.setUsername("customer");
+        finalLogin.setPassword("customer123");
+        String custToken = authService.login(finalLogin);
+
+        MvcResult queryRes = mockMvc.perform(post("/api/support/queries")
+                        .header("Authorization", "Bearer " + custToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"category\":\"Order Issue\",\"orderId\":\"ORD1001\",\"subject\":\"Need delivery update\",\"question\":\"When will my kurta order ship?\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("OPEN"))
+                .andExpect(jsonPath("$.subject").value("Need delivery update"))
+                .andReturn();
+        long queryId = new JSONObject(queryRes.getResponse().getContentAsString()).getLong("id");
+
+        // Customer cannot open admin queries list (403)
+        mockMvc.perform(get("/admin/queries").header("Authorization", "Bearer " + custToken))
+                .andExpect(status().isForbidden());
+
+        // Admin views query & sends reply
+        mockMvc.perform(get("/admin/queries").header("Authorization", "Bearer " + adminJwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(queryId));
+
+        mockMvc.perform(put("/admin/queries/" + queryId + "/reply")
+                        .header("Authorization", "Bearer " + adminJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"adminReply\":\"Your order will ship today by 5 PM!\",\"status\":\"ANSWERED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ANSWERED"))
+                .andExpect(jsonPath("$.adminReply").value("Your order will ship today by 5 PM!"));
+
+        // Customer sees Admin reply in their history
+        mockMvc.perform(get("/api/support/queries").header("Authorization", "Bearer " + custToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].status").value("ANSWERED"))
+                .andExpect(jsonPath("$[0].adminReply").value("Your order will ship today by 5 PM!"));
+    }
+
+    @Test
+    void test8_customerCanCancelPlacedOrderAndCannotCancelShippedOrder() throws Exception {
+        int stockBefore = productRepository.findById(3L).orElseThrow().getStock();
+        String cancelOrderId = placeVerifiedCodOrder("cancelcheck@shopkart.com", 3L, 2, "M", null);
+        int stockAfterOrder = productRepository.findById(3L).orElseThrow().getStock();
+        assertEquals(stockBefore - 2, stockAfterOrder);
+
+        // Customer cancels Placed order
+        mockMvc.perform(post("/api/orders/" + cancelOrderId + "/cancel")
+                        .header("Authorization", "Bearer " + customerJwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fulfillmentStatus").value("Cancelled"));
+
+        assertEquals(stockBefore, productRepository.findById(3L).orElseThrow().getStock());
+
+        // Double cancel rejected
+        mockMvc.perform(post("/api/orders/" + cancelOrderId + "/cancel")
+                        .header("Authorization", "Bearer " + customerJwt))
+                .andExpect(status().isBadRequest());
+
+        // Cannot cancel once Shipped
+        String shippedOrderId = placeVerifiedCodOrder("shipcheck@shopkart.com", 3L, 1, "M", null);
+        mockMvc.perform(put("/admin/orders/" + shippedOrderId + "/status")
+                        .header("Authorization", "Bearer " + adminJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"Shipped\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/orders/" + shippedOrderId + "/cancel")
+                        .header("Authorization", "Bearer " + customerJwt))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void test9_tieredOrderCoupons500_1000_2000() throws Exception {
+        // Under 500 rejected for ORDER10
+        assertThrows(IllegalArgumentException.class,
+                () -> couponService.evaluateCoupon("ORDER10", new java.math.BigDecimal("499")));
+
+        // >= 500 -> ORDER10 gives 10% off
+        var c10 = couponService.evaluateCoupon("ORDER10", new java.math.BigDecimal("600"));
+        assertEquals(new java.math.BigDecimal("60.00"), c10.discountAmount());
+
+        // < 1000 rejected for ORDER15; >= 1000 gives 15% off
+        assertThrows(IllegalArgumentException.class,
+                () -> couponService.evaluateCoupon("ORDER15", new java.math.BigDecimal("950")));
+        var c15 = couponService.evaluateCoupon("ORDER15", new java.math.BigDecimal("1200"));
+        assertEquals(new java.math.BigDecimal("180.00"), c15.discountAmount());
+
+        // < 2000 rejected for ORDER20; >= 2000 gives 20% off
+        assertThrows(IllegalArgumentException.class,
+                () -> couponService.evaluateCoupon("ORDER20", new java.math.BigDecimal("1800")));
+        var c20 = couponService.evaluateCoupon("ORDER20", new java.math.BigDecimal("2500"));
+        assertEquals(new java.math.BigDecimal("500.00"), c20.discountAmount());
+    }
+
+    @Test
+    void test9b_adminGeneratesTempPasswordToSendAndCustomerChangesToNewPassword() throws Exception {
+        MvcResult custs = mockMvc.perform(get("/admin/customers").header("Authorization", "Bearer " + adminJwt))
+                .andExpect(status().isOk())
+                .andReturn();
+        JSONArray arr = new JSONArray(custs.getResponse().getContentAsString());
+        long targetUserId = -1L;
+        for (int i = 0; i < arr.length(); i++) {
+            if ("customer".equals(arr.getJSONObject(i).getString("username"))) {
+                targetUserId = arr.getJSONObject(i).getLong("userId");
+                break;
+            }
+        }
+        assertTrue(targetUserId > 0);
+
+        MvcResult issueRes = mockMvc.perform(post("/admin/customers/" + targetUserId + "/reset-password")
+                        .header("Authorization", "Bearer " + adminJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"autoGenerate\":true,\"sendEmail\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.temporaryPassword").exists())
+                .andExpect(jsonPath("$.mustChangePassword").value(true))
+                .andExpect(jsonPath("$.emailSent").value(true))
+                .andReturn();
+
+        String tempPw = new JSONObject(issueRes.getResponse().getContentAsString()).getString("temporaryPassword");
+        assertTrue(tempPw.length() >= 8);
+
+        // Customer logs in with temp password -> /api/auth/me reflects mustChangePassword = true
+        LoginRequest tempLogin = new LoginRequest();
+        tempLogin.setUsername("customer");
+        tempLogin.setPassword(tempPw);
+        String tempJwt = authService.login(tempLogin);
+
+        mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + tempJwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mustChangePassword").value(true));
+
+        // Customer sets their own new password -> clears mustChangePassword and restores customer123 cleanly
+        mockMvc.perform(post("/api/auth/change-password")
+                        .header("Authorization", "Bearer " + tempJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"" + tempPw + "\",\"newPassword\":\"customer123\"}"))
+                .andExpect(status().isOk());
+
+        LoginRequest restoredLogin = new LoginRequest();
+        restoredLogin.setUsername("customer");
+        restoredLogin.setPassword("customer123");
+        String restoredJwt = authService.login(restoredLogin);
+        mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + restoredJwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mustChangePassword").value(false));
+    }
+
+    @Test
+    void test9c_userOrderSendsAdminNotificationAndAdminMarksRead() throws Exception {
+        String notifiedOrderId = placeVerifiedCodOrder("notifbuyer@shopkart.com", 4L, 1, "M", null);
+
+        // Customer blocked from admin notifications
+        mockMvc.perform(get("/admin/notifications").header("Authorization", "Bearer " + customerJwt))
+                .andExpect(status().isForbidden());
+
+        // Admin receives live unread notification for the new order
+        MvcResult notifRes = mockMvc.perform(get("/admin/notifications").header("Authorization", "Bearer " + adminJwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unreadCount", org.hamcrest.Matchers.greaterThanOrEqualTo(1)))
+                .andExpect(jsonPath("$.notifications[0].orderId").value(notifiedOrderId))
+                .andExpect(jsonPath("$.notifications[0].customerUsername").value("customer"))
+                .andExpect(jsonPath("$.notifications[0].readByAdmin").value(false))
+                .andReturn();
+
+        long notifId = new JSONObject(notifRes.getResponse().getContentAsString())
+                .getJSONArray("notifications").getJSONObject(0).getLong("id");
+
+        // Mark notification read
+        mockMvc.perform(put("/admin/notifications/" + notifId + "/read")
+                        .header("Authorization", "Bearer " + adminJwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.notifications[0].readByAdmin").value(true));
     }
 }
