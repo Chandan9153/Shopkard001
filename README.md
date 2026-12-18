@@ -62,14 +62,7 @@ npm install
 npm run dev
 ```
 - **Frontend URL:** `http://localhost:3000` (built with **React 18 + Vite**, proxying `/api/*` and `/admin/*` to port `8080`).
-
-### 4. Demo Accounts (Seeded When Database Is Empty)
-
-| Role | Username | Password | Access |
-|---|---|---|---|
-| **Admin** | `admin` | `admin123` | Storefront + Admin Back-Office |
-| **Customer** | `customer` | `customer123` | Storefront, bag, wishlist, checkout, orders, and support |
-| **New Customer** | Self-register | Min 6 chars | Automatically assigned `CUSTOMER` role |
+- New accounts created from the registration page are automatically assigned the `CUSTOMER` role.
 
 ---
 
