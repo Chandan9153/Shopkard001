@@ -339,7 +339,7 @@ export default function FilterSidebar({
                 onChangeFilters({ ...filters, assuredOnly: e.target.checked })
               }
             />
-            <span className="fk-assured-label">🛡️ Shopkart Assured</span>
+            <span className="fk-assured-label">🛡️ ShopKart Assured</span>
           </label>
         </div>
       </div>

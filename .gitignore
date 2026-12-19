@@ -2,6 +2,8 @@
 razorpay.properties
 .env
 backend/.env
+frontend/.env
+frontend/.env.local
 *.env.local
 
 # Database, logs & IDE files

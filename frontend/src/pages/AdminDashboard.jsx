@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { apiRequest } from '../services/api';
+import { apiRequest, apiFetchRaw } from '../services/api';
 import AdminOverviewSection from '../components/admin/AdminOverviewSection';
 import AdminModals from '../components/admin/AdminModals';
 import '../admin-dashboard.css';
@@ -543,9 +543,7 @@ export default function AdminDashboard({ navigateTo }) {
   };
 
   const handleDownloadAdminInvoice = async (orderId) => {
-    const resp = await fetch(`/admin/orders/${encodeURIComponent(orderId)}/invoice`, {
-      credentials: 'include',
-    });
+    const resp = await apiFetchRaw(`/admin/orders/${encodeURIComponent(orderId)}/invoice`);
     if (!resp.ok) {
       showToast('Could not download invoice', 'error');
       return;
@@ -591,9 +589,7 @@ export default function AdminDashboard({ navigateTo }) {
 
   const handleDownloadReport = async (format = 'csv') => {
     setExportingFormat(format);
-    const resp = await fetch(`/admin/reports/export?format=${format}&scope=${encodeURIComponent('Store Overview')}`, {
-      credentials: 'include',
-    });
+    const resp = await apiFetchRaw(`/admin/reports/export?format=${format}&scope=${encodeURIComponent('Store Overview')}`);
     setExportingFormat(null);
     if (!resp.ok) {
       showToast('Failed to export report', 'error');

@@ -39,7 +39,7 @@ export default function Footer({ onCategoryClick, navigateTo }) {
 
       <div className="footer-bottom">
         <div className="container bottom-inner">
-          <p>&copy; 2026 Shopkart Apparel Co. All rights reserved. | Built according to Course PRD Specification.</p>
+          <p>&copy; 2026 ShopKart Apparel Co. All rights reserved.</p>
           <div className="footer-legal">
             <a href="#privacy" onClick={(e) => e.preventDefault()}>Privacy Policy</a>
             <a href="#terms" onClick={(e) => e.preventDefault()}>Terms of Service</a>

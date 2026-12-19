@@ -1,13 +1,13 @@
-# ARCHITECTURE.md - Shopkart E-Commerce Platform
+# ARCHITECTURE.md - ShopKart E-Commerce Platform
 
-> Clothing & Apparel E-Commerce Platform built strictly according to the Course PRD & Database Design specification.
+> Full-stack clothing and apparel e-commerce platform built with **Java 17, Spring Boot 3, Spring Security, Spring Data JPA, React 18 (Vite), and MySQL 8**.
 
 ---
 
 ## 1. Project Overview
-- **Brand / Store Name:** Shopkart (Shopkart Apparel Co.)
-- **Store Domain:** Men's, Women's, Streetwear, Ethnic Wear, and Winter Apparel & Accessories.
-- **Goal:** A full-stack e-commerce web application featuring secure JWT authentication with session invalidation, category-based clothing catalog, shopping cart with stock enforcement, Razorpay payment integration with signature verification, historical order snapshots, and comprehensive Admin dashboard with business analytics.
+- **Brand / Store Name:** ShopKart
+- **Store Domain:** Men, Women, Kids, Ethnic Wear, Hoodies & Tees, and Winter Wear apparel.
+- **Core Capabilities:** Stateful JWT authentication, BCrypt password security, 120 seeded apparel products with multi-angle galleries and size-wise inventory (`product_sizes`), shopping cart & wishlist, 6-digit PIN code auto-fill with caching, order-time Email OTP verification, Razorpay Test Mode & Cash on Delivery (COD) checkout, downloadable PDF payment slips, rule-based/Gemini support chatbot, customer-to-admin help ticketing, and an Admin Analytics & Operations Dashboard.
 
 ---
 
@@ -15,128 +15,77 @@
 
 | Layer | Technology | Details |
 |---|---|---|
-| **Backend** | Java 17 + Spring Boot 3 | REST API, Spring Security, BCrypt, Spring Data JPA / JDBC, Maven |
-| **Database** | MySQL (with H2 in-memory MySQL mode for zero-config dev) | 8 Normalized relational tables, foreign key constraints, cascade deletes |
-| **Security** | JWT (JSON Web Tokens) + HTTP-only Cookies | Token stored in DB `jwt_tokens` table; stateful logout revocation; role-based access control |
-| **Payment** | Razorpay Payment Gateway (Test Mode) | Server-side Razorpay SDK order creation, client-side Razorpay Checkout, HMAC SHA-256 signature verification |
-| **Frontend** | React / Modern Responsive Web UI | Component-driven architecture (Header, Navbar, Product Grid, Modals, Cart, Order History, Admin Back-Office) |
-| **Styling** | Modern CSS3 (Clean, responsive flexbox & grid design with luxury clothing aesthetic) |
+| **Backend** | Java 17 + Spring Boot 3 | REST APIs, Spring Security, BCrypt, Spring Data JPA / Hibernate, JavaMail, Maven |
+| **Database** | MySQL 8 (`ecommerce_db`) + HikariCP | 23 normalized relational tables with primary keys, foreign keys, and indexes |
+| **Security** | JWT + HTTP-only Cookies | Stateful session tracking in `jwt_tokens` with logout revocation and role guards (`ADMIN` / `CUSTOMER`) |
+| **Payments** | Razorpay Test Mode & COD | Server-side Razorpay order creation, HMAC SHA-256 verification, atomic DB transactions |
+| **Frontend** | React 18 + Vite | Component-based storefront (`frontend/src/`) with Vite `/api` and `/admin` proxy on port `3000` |
 
 ---
 
-## 3. Database Schema (8 Tables)
+## 3. Database Schema (23 Tables)
 
-1. **`users`**:
-   - `user_id` (INT, PK, AUTO_INCREMENT)
-   - `username` (VARCHAR(255), UNIQUE, NOT NULL)
-   - `email` (VARCHAR(255), UNIQUE, NOT NULL)
-   - `password` (VARCHAR(255), NOT NULL, BCrypt hashed)
-   - `role` (ENUM('ADMIN','CUSTOMER'), NOT NULL)
-   - `created_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP)
-   - `updated_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP)
+### Core Auth & User Account Tables
+1. **`users`** (`User`): `user_id` (PK), `username` (UNIQUE), `email` (UNIQUE), `password` (BCrypt hashed), `role` (`ADMIN` / `CUSTOMER`), `must_change_password`, timestamps.
+2. **`jwt_tokens`** (`JwtToken`): `token_id` (PK), `user_id` (FK -> `users`), `token`, `created_at`, `expires_at`.
+3. **`saved_addresses`** (`SavedAddress`): `id` (PK), `user_id` (FK -> `users`), `label`, `full_name`, `phone`, `pin_code`, `area`, `district`, `state`, `country`, `full_address`, `is_default`, timestamps.
+4. **`otp_verifications`** (`CheckoutOtp`): `id` (PK), `user_id`, `email`, `otp_hash` (hashed OTP only), `expires_at`, `last_sent_at`, `attempts`, `verified`, `used`, `created_at`.
 
-2. **`jwt_tokens`**:
-   - `token_id` (INT, PK, AUTO_INCREMENT)
-   - `user_id` (INT, FK -> `users(user_id)`)
-   - `token` (VARCHAR(255), NOT NULL)
-   - `created_at` (TIMESTAMP DEFAULT CURRENT_TIMESTAMP)
-   - `expires_at` (TIMESTAMP NOT NULL)
+### Catalog, Size-Wise Stock & Reviews
+5. **`categories`** (`Category`): `category_id` (PK), `category_name` (UNIQUE) — `Men`, `Women`, `Kids`, `Ethnic Wear`, `Hoodies & Tees`, `Winter Wear`.
+6. **`products`** (`Product`): `product_id` (PK), `name`, `description`, `price`, `stock`, `size_stock_json`, `category_id` (FK -> `categories`), timestamps.
+7. **`product_sizes`** (`ProductSize`): `id` (PK), `product_id` (FK -> `products`), `size_label`, `stock`, `UNIQUE(product_id, size_label)`, timestamps.
+8. **`product_images`** (`ProductImage`): `image_id` (PK), `product_id` (FK -> `products`), `image_url`.
+9. **`reviews`** (`ProductReview`): `id` (PK), `product_id` (FK -> `products`), `user_id` (FK -> `users`, nullable for seeded reviews), `reviewer_name`, `rating`, `title`, `comment`, `verified_purchase`, `helpful_count`, `hidden_by_admin`, `created_at`.
 
-3. **`categories`**:
-   - `category_id` (INT, PK, AUTO_INCREMENT)
-   - `category_name` (VARCHAR(255), UNIQUE, NOT NULL)
-   - *Sample Clothing Categories:* "Men's Casuals", "Women's Collection", "Streetwear & Hoodies", "Ethnic & Festive", "Winter & Outerwear"
+### Cart, Wishlist, Orders, Payments & Coupons
+10. **`cart_items`** (`CartItem`): `id` (PK), `user_id` (FK -> `users`), `product_id` (FK -> `products`), `quantity`, `size`.
+11. **`wishlist`** (`WishlistItem`): `id` (PK), `user_id` (FK -> `users`), `product_id` (FK -> `products`), `UNIQUE(user_id, product_id)`, `created_at`.
+12. **`coupons`** (`Coupon`): `id` (PK), `code` (UNIQUE), `discount_type` (`PERCENT`/`FLAT`), `discount_value`, `min_order_amount`, `max_discount_amount`, `active`, `first_order_only`, `description`.
+13. **`orders`** (`Order`): `order_id` (PK), `user_id` (FK -> `users`), `subtotal_amount`, `shipping_amount`, `discount_amount`, `total_amount`, `coupon_code`, `status` (`PENDING`/`SUCCESS`/`FAILED`), `fulfillment_status`, `return_status`, `return_reason`, `refund_amount`, `payment_method`, `payment_status`, `razorpay_order_id`, `customer_email`, `estimated_delivery_date`, `slip_email_status`, `slip_email_error`, shipping address snapshot fields, timestamps.
+14. **`order_items`** (`OrderItem`): `id` (PK), `order_id` (FK -> `orders`), `product_id` (FK -> `products`), `quantity`, `size`, `price_per_unit`, `total_price`.
+15. **`payments`** (`Payment`): `id` (PK), `order_id` (FK -> `orders`), `user_id` (FK -> `users`), `payment_method`, `razorpay_order_id`, `razorpay_payment_id`, `amount`, `currency`, `status`, `failure_reason`, timestamps.
 
-4. **`products`**:
-   - `product_id` (INT, PK, AUTO_INCREMENT)
-   - `name` (VARCHAR(255), NOT NULL)
-   - `description` (TEXT)
-   - `price` (DECIMAL(10,2), NOT NULL)
-   - `stock` (INT, NOT NULL)
-   - `category_id` (INT, FK -> `categories(category_id)`)
-   - `created_at`, `updated_at` (TIMESTAMP)
-
-5. **`product_images`**:
-   - `image_id` (INT, PK, AUTO_INCREMENT)
-   - `product_id` (INT, FK -> `products(product_id)` ON DELETE CASCADE)
-   - `image_url` (TEXT, NOT NULL)
-
-6. **`cart_items`**:
-   - `id` (INT, PK, AUTO_INCREMENT)
-   - `user_id` (INT, FK -> `users(user_id)`)
-   - `product_id` (INT, FK -> `products(product_id)`)
-   - `quantity` (INT, NOT NULL)
-
-7. **`orders`**:
-   - `order_id` (VARCHAR(255), PK, generated: ORD + YYYYMMDD + Sequence)
-   - `user_id` (INT, FK -> `users(user_id)`)
-   - `total_amount` (DECIMAL(10,2), NOT NULL)
-   - `status` (ENUM('PENDING','SUCCESS','FAILED'), NOT NULL DEFAULT 'PENDING')
-   - `razorpay_order_id` (VARCHAR(255))
-   - `created_at`, `updated_at` (TIMESTAMP)
-
-8. **`order_items`**:
-   - `id` (INT, PK, AUTO_INCREMENT)
-   - `order_id` (VARCHAR(255), FK -> `orders(order_id)`)
-   - `product_id` (INT, FK -> `products(product_id)`)
-   - `quantity` (INT, NOT NULL)
-   - `price_per_unit` (DECIMAL(10,2), NOT NULL — captured historical snapshot)
-   - `total_price` (DECIMAL(10,2), NOT NULL — quantity * price_per_unit)
+### Support, Chatbot & Admin Operations
+16. **`faqs`** (`Faq`): `id` (PK), `question`, `answer`, `keywords`, `category`, `active`, timestamps.
+17. **`chat_sessions`** (`ChatSession`): `id` (PK), `session_token` (UNIQUE), `user_id` (nullable FK -> `users`), timestamps.
+18. **`chat_messages`** (`ChatMessage`): `id` (PK), `session_id` (FK -> `chat_sessions`), `user_message`, `bot_reply`, `detected_intent`, `matched_faq_id`, `unanswered`, `resolved_by_admin`, `created_at`.
+19. **`help_queries`** (`CustomerQuery`): `id` (PK), `user_id` (FK -> `users`), `category`, `subject`, `question`, `order_id`, `status`, `admin_reply`, `replied_by`, `replied_at`, `created_at`.
+20. **`store_settings`** (`StoreSettings`): `id` (PK), support phone/email/hours, Razorpay test key ID (no live/secret keys), timestamps.
+21. **`admin_notifications`** (`AdminNotification`): `id` (PK), `order_id`, `customer_username`, `customer_email`, `customer_phone`, `total_amount`, `payment_method`, `item_count`, `title`, `message`, `read_by_admin`, `created_at`.
+22. **`admin_audit_logs`** (`AdminAuditLog`): `id` (PK), `admin_username`, `action_type`, `target_type`, `target_id`, `details`, `created_at`.
+23. **`admin_report_logs`** (`AdminReportLog`): `id` (PK), `report_type`, `report_scope`, `generated_by`, `record_count`, `total_sales_snapshot`, `created_at`.
 
 ---
 
-## 4. API Conventions
+## 4. Backend Architecture (Controllers & Services)
 
-### Catalog & Browsing Endpoints
-- `GET /api/categories` - Public: List all clothing categories for browsing.
-- `GET /api/products?category={name}` - Public: List apparel products with 5 distinct camera angles of the SAME garment (Front Look, Collar & Neck, Chest & Buttons, Hem & Stitching, Fit & Silhouette), Amazon/Flipkart style ratings, reviews, sizes, and specs.
+### Controllers (`backend/src/main/java/com/urbanthreads/ecommerce/controller/`)
+- `AuthController` (`/api/users/register`, `/api/auth/login`, `/api/auth/logout`, `/api/auth/me`, `/api/auth/change-password`, `/api/auth/forgot-password/send-otp`, `/api/auth/forgot-password/reset`)
+- `ProductController` (`/api/categories`, `/api/products`, `/api/products/{productId}`, `/api/products/{productId}/similar`, `/api/products/{productId}/reviews`, `/api/products/reviews/{reviewId}/helpful`)
+- `CartController` (`/api/cart`, `/api/cart/count`, `/api/cart/add`, `/api/cart/update`, `/api/cart/remove`)
+- `WishlistController` (`/api/wishlist`, `/api/wishlist/ids`, `/api/wishlist/toggle`, `/api/wishlist/remove`)
+- `AddressController` (`/api/addresses`, `/api/addresses/{id}`, `/api/addresses/{id}/default`)
+- `PincodeController` (`/api/pincode/{pinCode}`)
+- `CouponController` (`/api/coupons`, `/api/coupons/apply`)
+- `OtpController` (`/api/otp/status`, `/api/otp/send`, `/api/otp/verify`)
+- `PaymentController` (`/api/payment/create`, `/api/payment/cod`, `/api/payment/verify`)
+- `OrderController` (`/api/orders`, `/api/orders/{orderId}/slip`, `/api/orders/{orderId}/resend-slip`, `/api/orders/{orderId}/cancel`)
+- `ChatController` (`/api/chat`, `/api/chat/history`)
+- `SupportQueryController` (`/api/support/info`, `/api/support/queries`, `/admin/queries`, `/admin/queries/{id}/reply`)
+- `AdminController` (`/admin/products/**`, `/admin/user/**`, `/admin/customers/**`, `/admin/overview`, `/admin/notifications/**`, `/admin/search`, `/admin/categories`, `/admin/orders/**`, `/admin/reviews/**`, `/admin/coupons/**`, `/admin/settings/**`, `/admin/reports/**`, `/admin/audit-logs`, `/admin/business/**`)
+- `AdminChatController` (`/admin/chat/overview`, `/admin/chat/unanswered/{id}/resolve`, `/admin/chat/faqs/**`)
+- `HealthController` (`/api/health/db`)
+- `GlobalExceptionHandler` (validation and database connection error responses without leaking secrets)
 
-### Customer & Auth Endpoints
-- `POST /api/users/register` - Public: Register new customer (always role `CUSTOMER`).
-- `POST /api/auth/login` - Public: Authenticate user, issue JWT token in `authToken` cookie and record in `jwt_tokens`.
-- `POST /api/auth/logout` - Protected: Delete token from `jwt_tokens` and clear cookie.
-- `GET /api/auth/me` - Protected: Return current authenticated user `{ username, role }`.
-- `GET /api/cart/count` - Protected: Returns total item count (sum of quantities) for header badge.
-- `GET /api/cart` - Protected: Get items in user's cart + order summary (subtotal, shipping, grand total).
-- `POST /api/cart/add` - Protected: Add product to cart (or increment existing quantity).
-- `PUT /api/cart/update` - Protected: Update quantity for an item (quantity 0 removes; stock limits enforced).
-- `DELETE /api/cart/remove` - Protected: Remove product from user's cart.
-- `POST /api/payment/create` - Protected: Create Razorpay order in paise, save PENDING order with `razorpay_order_id`.
-- `POST /api/payment/verify` - Protected: Verify HMAC SHA-256 signature, mark order SUCCESS, snapshot order items, clear cart.
-- `GET /api/orders` - Protected: Fetch logged-in customer's SUCCESS orders, newest first.
-
-### Admin Endpoints (`/admin/**` - Role `ADMIN` Only)
-- `POST /admin/products/add` - Add clothing product with images & category assignment.
-- `DELETE /admin/products/delete` - Remove product from store catalog & current active carts (preserves old order records).
-- `GET /admin/user/getbyid` - View user details (username, email, role, date) without password.
-- `POST /admin/user/modify` - Update user username, email, or role.
-- `GET /admin/business/daily` - Daily sales revenue & category-wise product count for date.
-- `GET /admin/business/monthly` - Monthly sales revenue & category-wise product count for month/year.
-- `GET /admin/business/yearly` - Yearly sales revenue & category-wise product count for year.
-- `GET /admin/business/overall` - Lifetime sales revenue & category-wise breakdown.
+### Services (`backend/src/main/java/com/urbanthreads/ecommerce/service/`)
+- `AuthService`, `ProductService`, `ProductSizeService`, `CartService`, `WishlistService`, `AddressService`, `PincodeService` (+ `PincodeLookupClient`, `DefaultPincodeLookupClient`), `CouponService`, `OtpService`, `EmailService` (+ `EmailTransport`, `DefaultEmailTransport`), `PaymentService`, `PaymentSlipPdfService`, `OrderService`, `ReviewService`, `ChatService`, `GeminiChatService`, `SupportQueryService`, `AdminService`.
 
 ---
 
-## 5. Security & Business Rules Checklist
-1. **Password Security:** BCrypt password hashing; passwords never exposed in responses or logs.
-2. **Role Elevation Guard:** Registration form only creates `CUSTOMER`. `ADMIN` user created at system startup.
-3. **HTTP Status Standards:** Unauthenticated calls return `401 Unauthorized`; unauthorized role access returns `403 Forbidden`.
-4. **Stateful JWT Invalidation:** Logout explicitly deletes token from `jwt_tokens` table. Filter rejects expired or deleted tokens.
-5. **Exact Price Integrity:** Calculations handled strictly on backend using database prices; decimal precision maintained.
-6. **Immutable Orders:** `order_items` stores historical unit prices so future price changes do not distort historic order invoices.
-7. **Payment Verification:** Orders only transition to `SUCCESS` upon cryptographic server-side signature validation.
-8. **Admin Isolation:** All `/admin/*` routes strictly blocked for non-admin accounts.
-
----
-
-## 6. Current Implementation Progress
-- [x] PRD & Database Design Analysis Completed
-- [x] ARCHITECTURE.md Specified
-- [x] Database Schema Initialization & Seed Data (Clothing Catalog)
-- [x] Authentication Service (Entities, Repositories, JWT Filter, Auth Controller)
-- [x] Product Catalog Service & Categories
-- [x] Cart Management Service (Stock Validation, Order Summary, Badge)
-- [x] Razorpay Payment Integration & Order Service (HMAC Signature Verification, Historical Price Snapshot)
-- [x] Admin Back-Office & Business Reports (Reusable Modal, Daily/Monthly/Yearly/Overall SQL Aggregates)
-- [x] Frontend Web Application (Customer UI + Admin Dashboard + Single Page App)
-- [x] Amazon/Flipkart Multi-Angle View: 5 camera angles & detail crops of the SAME garment per product with thumbnail angle captions, prev/next navigation, active angle indicator badge, and roll-over fabric zoom.
+## 5. Security & Transactional Rules
+1. **Password Security:** All passwords hashed with `BCryptPasswordEncoder`; plain passwords never stored or returned in API responses or logs.
+2. **Role Guard & Route Protection:** Registration enforces `Role.CUSTOMER`. Unauthenticated calls to protected `/api/**` routes return `401 Unauthorized`; non-admin calls to `/admin/**` return `403 Forbidden`.
+3. **Stateful JWT Sessions:** Tokens are stored in `jwt_tokens` and deleted on logout; expired or revoked tokens are rejected by `JwtAuthenticationFilter`.
+4. **Transactional Order Integrity:** Server re-reads product price and size-wise stock from DB inside `@Transactional`, inserts `orders`, `order_items`, and `payments`, and deducts `products.stock` + `product_sizes.stock` atomically (rolling back on failure).
+5. **Startup & Runtime Failure Safety:** `DatabaseFailureAnalyzer` and `GlobalExceptionHandler` report `Database connection failed. Check MySQL is running and .env values are correct.` without exposing credentials.

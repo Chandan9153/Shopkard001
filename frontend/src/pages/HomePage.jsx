@@ -19,6 +19,16 @@ const CATEGORY_ORDER = [
   'Winter Wear',
 ];
 
+const CATEGORY_THUMBNAILS = {
+  All: 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=240&q=80',
+  Men: 'https://images.unsplash.com/photo-1596755094514-f87e34085b2c?auto=format&fit=crop&w=240&q=80',
+  Women: 'https://images.unsplash.com/photo-1572804013309-59a88b7e92f1?auto=format&fit=crop&w=240&q=80',
+  Kids: 'https://images.unsplash.com/photo-1519238263530-99bdd11df2ea?auto=format&fit=crop&w=240&q=80',
+  'Ethnic Wear': 'https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?auto=format&fit=crop&w=240&q=80',
+  'Hoodies & Tees': 'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=240&q=80',
+  'Winter Wear': 'https://images.unsplash.com/photo-1544441893-675973e31985?auto=format&fit=crop&w=240&q=80',
+};
+
 const DEFAULT_FILTERS = {
   subTypes: [],
   genders: [],
@@ -87,7 +97,14 @@ function getProductAttributes(product) {
   return { subType, genders, occasions, fits };
 }
 
-export default function HomePage({ selectedCategory, onSelectCategory, onOpenProduct, navigateTo }) {
+export default function HomePage({
+  selectedCategory,
+  onSelectCategory,
+  onOpenProduct,
+  navigateTo,
+  externalSearchQuery = '',
+  onSyncSearchQuery,
+}) {
   const { currentUser } = useAuth();
   const { addToCart } = useCart();
   const { isWishlisted, toggleWishlist } = useWishlist();
@@ -98,13 +115,27 @@ export default function HomePage({ selectedCategory, onSelectCategory, onOpenPro
 
   // Flipkart-style filter, search, sort & mobile drawer state
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
-  const [searchTerm, setSearchTerm] = useState('');
+  const [searchTerm, setSearchTerm] = useState(externalSearchQuery || '');
   const [sortBy, setSortBy] = useState('relevance');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [desktopFiltersVisible, setDesktopFiltersVisible] = useState(false);
   const [visibleCount, setVisibleCount] = useState(24);
   const [heroIndex, setHeroIndex] = useState(0);
   const [heroPaused, setHeroPaused] = useState(false);
+  const [recentlyViewed, setRecentlyViewed] = useState([]);
+
+  useEffect(() => {
+    setSearchTerm(externalSearchQuery || '');
+  }, [externalSearchQuery]);
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('shopkart_recently_viewed') || '[]');
+      if (Array.isArray(saved)) setRecentlyViewed(saved.slice(0, 6));
+    } catch {
+      setRecentlyViewed([]);
+    }
+  }, []);
 
   const showNotification = (msg) => {
     setToastMessage(msg);
@@ -310,9 +341,21 @@ export default function HomePage({ selectedCategory, onSelectCategory, onOpenPro
 
   const visibleProducts = displayedProducts.slice(0, visibleCount);
 
+  const dealProducts = useMemo(() => {
+    return [...products]
+      .filter((p) => Number(p.stock) > 0)
+      .sort(
+        (a, b) =>
+          calculateDiscountPercent(b.price, b.originalPrice) -
+          calculateDiscountPercent(a.price, a.originalPrice)
+      )
+      .slice(0, 10);
+  }, [products]);
+
   const handleClearAllFilters = () => {
     setFilters(DEFAULT_FILTERS);
     setSearchTerm('');
+    if (onSyncSearchQuery) onSyncSearchQuery('');
     setSortBy('relevance');
     onSelectCategory('All');
   };
@@ -367,12 +410,41 @@ export default function HomePage({ selectedCategory, onSelectCategory, onOpenPro
         </div>
       )}
 
-      {/* Classic Hero Banner with 2s Interactive Sale Image Showcase */}
-      <div className="hero-banner">
+      {/* Flipkart-Style Visual Category Strip */}
+      <div className="fk-category-strip-card">
+        <div className="fk-category-strip">
+          <button
+            type="button"
+            className={`fk-cat-tile ${selectedCategory === 'All' ? 'active' : ''}`}
+            onClick={() => onSelectCategory('All')}
+          >
+            <img src={CATEGORY_THUMBNAILS.All} alt="Top Offers" onError={handleImageError} />
+            <span>Top Offers</span>
+          </button>
+          {orderedCategories.map((cat) => (
+            <button
+              key={cat.categoryId}
+              type="button"
+              className={`fk-cat-tile ${selectedCategory === cat.categoryName ? 'active' : ''}`}
+              onClick={() => onSelectCategory(cat.categoryName)}
+            >
+              <img
+                src={CATEGORY_THUMBNAILS[cat.categoryName] || CATEGORY_THUMBNAILS.All}
+                alt={cat.categoryName}
+                onError={handleImageError}
+              />
+              <span>{cat.categoryName}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Flipkart Big Fashion Days Hero Banner with 2s Interactive Sale Image Showcase */}
+      <div className="hero-banner fk-hero-banner">
         <div className="hero-content">
           <div className="hero-badge-row">
-            <span className="badge" style={{ background: '#b45309' }}>
-              NEW SEASON 2026
+            <span className="badge fk-hero-season-badge">
+              BIG FASHION DAYS 2026
             </span>
             <button
               type="button"
@@ -380,7 +452,7 @@ export default function HomePage({ selectedCategory, onSelectCategory, onOpenPro
               onClick={() => {
                 onSelectCategory('All');
                 setFilters((prev) => ({ ...prev, minDiscount: 30 }));
-                setSortBy('discount-desc');
+                setSortBy('discount');
               }}
               title="Browse Sale Items"
             >
@@ -388,21 +460,32 @@ export default function HomePage({ selectedCategory, onSelectCategory, onOpenPro
             </button>
           </div>
 
-          <h1>New Styles for Every Day</h1>
+          <h1>Flipkart-Style Fashion Deals, Built for Everyday Wardrobe</h1>
           <p>
-            Shop men's and women's fashion with clear prices, sizes, ratings, and fabric details. Click any product to see more photos and details.
+            Shop curated Men&apos;s, Women&apos;s, Kids &amp; Ethnic styles with size-wise stock, 6-digit PIN delivery checks, and instant order-time savings.
           </p>
 
           <div className="hero-cta-group">
             <button
               type="button"
-              className="btn btn-accent"
+              className="btn fk-hero-primary-cta"
               onClick={() => {
                 onSelectCategory('All');
                 setFilters(DEFAULT_FILTERS);
               }}
             >
-              Shop The Collection
+              Explore All Styles →
+            </button>
+            <button
+              type="button"
+              className="btn fk-hero-secondary-cta"
+              onClick={() => {
+                onSelectCategory('All');
+                setFilters({ ...DEFAULT_FILTERS, minPrice: 0, maxPrice: 999 });
+                setSortBy('price-asc');
+              }}
+            >
+              💸 Under ₹999 Steals
             </button>
           </div>
         </div>
@@ -480,6 +563,141 @@ export default function HomePage({ selectedCategory, onSelectCategory, onOpenPro
         </div>
       </div>
 
+      {/* Flipkart Trust & Quick Deals Strip */}
+      <div className="fk-trust-strip">
+        <button
+          type="button"
+          className="fk-trust-tile"
+          onClick={() => {
+            onSelectCategory('All');
+            setFilters({ ...DEFAULT_FILTERS, minPrice: 0, maxPrice: 999 });
+            setSortBy('price-asc');
+          }}
+        >
+          <span className="fk-trust-icon">💸</span>
+          <div>
+            <strong>Budget Steals</strong>
+            <small>Styles under ₹999</small>
+          </div>
+        </button>
+        <button
+          type="button"
+          className="fk-trust-tile"
+          onClick={() => {
+            onSelectCategory('All');
+            setFilters({ ...DEFAULT_FILTERS, minDiscount: 40 });
+            setSortBy('discount');
+          }}
+        >
+          <span className="fk-trust-icon">⚡</span>
+          <div>
+            <strong>Mega Offers</strong>
+            <small>40%+ OFF curated picks</small>
+          </div>
+        </button>
+        <button
+          type="button"
+          className="fk-trust-tile"
+          onClick={() => {
+            onSelectCategory('All');
+            setFilters({ ...DEFAULT_FILTERS, assuredOnly: true });
+            setSortBy('rating');
+          }}
+        >
+          <span className="fk-trust-icon">🛡️</span>
+          <div>
+            <strong>ShopKart Assured</strong>
+            <small>Top rated 4★+ quality</small>
+          </div>
+        </button>
+        <div className="fk-trust-tile fk-trust-static">
+          <span className="fk-trust-icon">🚚</span>
+          <div>
+            <strong>Free Delivery ₹1,999+</strong>
+            <small>7-Day Easy Returns &amp; COD</small>
+          </div>
+        </div>
+      </div>
+
+      {/* Flipkart-Style Deals of the Day Shelf */}
+      {!loading && dealProducts.length > 0 && selectedCategory === 'All' && !searchTerm.trim() && (
+        <section className="fk-deals-section">
+          <div className="fk-deals-header">
+            <div className="fk-deals-title-group">
+              <h2>Deals of the Day</h2>
+              <span className="fk-deals-timer-pill">⏱ Limited-Time Fashion Steals</span>
+            </div>
+            <button
+              type="button"
+              className="btn fk-deals-view-all"
+              onClick={() => {
+                setFilters({ ...DEFAULT_FILTERS, minDiscount: 40 });
+                setSortBy('discount');
+              }}
+            >
+              VIEW ALL
+            </button>
+          </div>
+          <div className="fk-deals-scroll">
+            {dealProducts.map((deal) => {
+              const img = resolveProductImageUrl(deal.imageUrls?.[0] || '');
+              const disc = calculateDiscountPercent(deal.price, deal.originalPrice);
+              return (
+                <button
+                  key={deal.id}
+                  type="button"
+                  className="fk-deal-mini-card"
+                  onClick={() => onOpenProduct && onOpenProduct(deal)}
+                >
+                  <div className="fk-deal-thumb">
+                    <img src={img} alt={deal.name} loading="lazy" onError={handleImageError} />
+                  </div>
+                  <div className="fk-deal-name" title={deal.name}>{deal.name}</div>
+                  <div className="fk-deal-price-row">
+                    <span className="fk-deal-price">₹{Number(deal.price || 0).toLocaleString('en-IN')}</span>
+                    {disc > 0 && <span className="fk-deal-off">{disc}% Off</span>}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Flipkart-Style Recently Viewed Shelf */}
+      {recentlyViewed.length > 0 && (
+        <section className="fk-deals-section fk-recent-section">
+          <div className="fk-deals-header">
+            <div className="fk-deals-title-group">
+              <h2>Recently Viewed</h2>
+              <span className="fk-recent-sub">Pick up right where you left off</span>
+            </div>
+          </div>
+          <div className="fk-deals-scroll">
+            {recentlyViewed.map((item) => {
+              const img = resolveProductImageUrl(item.imageUrl || item.imageUrls?.[0] || '');
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="fk-deal-mini-card"
+                  onClick={() => onOpenProduct && onOpenProduct(item.id)}
+                >
+                  <div className="fk-deal-thumb">
+                    <img src={img} alt={item.name} loading="lazy" onError={handleImageError} />
+                  </div>
+                  <div className="fk-deal-name" title={item.name}>{item.name}</div>
+                  <div className="fk-deal-price-row">
+                    <span className="fk-deal-price">₹{Number(item.price || 0).toLocaleString('en-IN')}</span>
+                    {item.categoryName && <span className="fk-recent-cat">{item.categoryName}</span>}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {/* Category Navigation Bar */}
       <div className="category-bar-wrapper">
         <div className="category-nav">
@@ -526,13 +744,20 @@ export default function HomePage({ selectedCategory, onSelectCategory, onOpenPro
                 type="text"
                 placeholder="Search products by name, fabric, or style..."
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSearchTerm(val);
+                  if (onSyncSearchQuery) onSyncSearchQuery(val);
+                }}
               />
               {searchTerm && (
                 <button
                   type="button"
                   className="shop-search-clear"
-                  onClick={() => setSearchTerm('')}
+                  onClick={() => {
+                    setSearchTerm('');
+                    if (onSyncSearchQuery) onSyncSearchQuery('');
+                  }}
                   title="Clear search"
                 >
                   ✕
@@ -623,7 +848,7 @@ export default function HomePage({ selectedCategory, onSelectCategory, onOpenPro
                   className="active-filter-chip"
                   onClick={() => setFilters({ ...filters, assuredOnly: false })}
                 >
-                  Shopkart Assured ✕
+                  ShopKart Assured ✕
                 </button>
               )}
               {filters.couponEligible && (

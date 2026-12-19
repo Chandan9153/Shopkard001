@@ -10,6 +10,7 @@ import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +24,12 @@ public class AuthController {
 
     private final AuthService authService;
     private final OtpService otpService;
+
+    @Value("${app.cookie.secure:false}")
+    private boolean cookieSecure;
+
+    @Value("${app.cookie.same-site:Lax}")
+    private String cookieSameSite;
 
     public AuthController(AuthService authService, OtpService otpService) {
         this.authService = authService;
@@ -63,10 +70,10 @@ public class AuthController {
     private ResponseCookie buildAuthCookie(String value, long maxAgeSeconds) {
         return ResponseCookie.from("authToken", value)
                 .httpOnly(true)
-                .secure(false) // Set to true in HTTPS production
+                .secure(cookieSecure)
                 .path("/")
                 .maxAge(maxAgeSeconds)
-                .sameSite("Lax")
+                .sameSite(cookieSameSite)
                 .build();
     }
 

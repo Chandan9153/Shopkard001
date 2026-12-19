@@ -13,7 +13,7 @@
   - Role-based access control (`ADMIN` / `CUSTOMER`) enforced server-side.
 
 - **Catalog, Size-Wise Inventory & Reviews:**
-  - 6 curated apparel categories (`Men`, `Women`, `Kids`, `Ethnic Wear`, `Hoodies & Tees`, `Winter Wear`) with `120+` seeded products.
+  - 6 curated apparel categories (`Men`, `Women`, `Kids`, `Ethnic Wear`, `Hoodies & Tees`, `Winter Wear`) with `120` seeded sample products (`20` per category when empty).
   - Multi-image product carousel (`product_images`), normalized per-size stock tracking (`product_sizes`), wishlist (`wishlist`), and verified-purchase customer reviews (`reviews`).
 
 - **Cart, PIN Auto-Fill & Atomic Checkout:**
@@ -64,7 +64,7 @@ npm run dev
 - **Frontend URL:** `http://localhost:3000` (built with **React 18 + Vite**, proxying `/api/*` and `/admin/*` to port `8080`).
 - New accounts created from the registration page are automatically assigned the `CUSTOMER` role.
 
----
+---you check to 
 
 ## 🗄️ MySQL Database Tables
 

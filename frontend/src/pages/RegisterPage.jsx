@@ -28,7 +28,7 @@ export default function RegisterPage({ navigateTo }) {
   return (
     <div className="auth-card">
       <h2>Create Account</h2>
-      <p>Join Shopkart for seamless checkout, bag persistence, and wardrobe tracking.</p>
+      <p>Join ShopKart for seamless checkout, bag persistence, and wardrobe tracking.</p>
 
       {error && (
         <div style={{ background: '#fee2e2', color: '#dc2626', padding: '0.75rem', borderRadius: '8px', marginBottom: '1rem', fontSize: '0.9rem' }}>

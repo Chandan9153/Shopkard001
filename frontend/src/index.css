@@ -3,7 +3,7 @@
   --primary-hover: #1f2937;
   --accent: #b45309;
   --accent-light: #fef3c7;
-  --bg-light: #f9fafb;
+  --bg-light: #f1f3f6;
   --card-bg: #ffffff;
   --text-dark: #111827;
   --text-muted: #6b7280;
@@ -5489,6 +5489,672 @@ body {
     grid-template-columns: 1fr;
   }
   .pdp-wow-offers-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* =========================================================
+   Flipkart-Inspired ShopKart Storefront Theme
+   ========================================================= */
+.fk-header {
+  background: #2874f0;
+  border-bottom: none;
+  box-shadow: 0 2px 10px rgba(40, 116, 240, 0.25);
+}
+
+.fk-header-inner {
+  gap: 1.25rem;
+  height: 68px;
+}
+
+.fk-brand-logo {
+  flex-shrink: 0;
+}
+
+.fk-brand-stack {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+}
+
+.fk-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.fk-brand-logo .brand-symbol {
+  color: #ffe500;
+  font-size: 1.4rem;
+}
+
+.fk-brand-name {
+  color: #ffffff;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-style: italic;
+  font-weight: 800;
+  font-size: 1.35rem;
+  letter-spacing: 0.02em;
+}
+
+.fk-explore-plus {
+  font-size: 0.7rem;
+  font-style: italic;
+  color: rgba(255, 255, 255, 0.92);
+  padding-left: 1.9rem;
+}
+
+.fk-explore-plus strong,
+.fk-plus-star {
+  color: #ffe500;
+  font-weight: 700;
+}
+
+/* Global Search Bar inside Flipkart Header */
+.fk-header-search-wrap {
+  flex: 1;
+  max-width: 540px;
+  position: relative;
+}
+
+.fk-header-search-form {
+  display: flex;
+  align-items: center;
+  background: #ffffff;
+  border-radius: 6px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+  overflow: hidden;
+  height: 38px;
+}
+
+.fk-header-search-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  padding: 0 0.9rem;
+  font-size: 0.88rem;
+  color: #111827;
+  background: transparent;
+}
+
+.fk-header-search-clear {
+  border: none;
+  background: transparent;
+  color: #6b7280;
+  cursor: pointer;
+  padding: 0 0.5rem;
+  font-size: 0.85rem;
+}
+
+.fk-header-search-btn {
+  border: none;
+  background: #ffffff;
+  color: #2874f0;
+  padding: 0 0.85rem;
+  height: 100%;
+  cursor: pointer;
+  font-size: 1rem;
+  transition: background 0.15s ease;
+}
+
+.fk-header-search-btn:hover {
+  background: #f0f5ff;
+}
+
+.fk-search-suggestions {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  background: #ffffff;
+  border-radius: 8px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
+  border: 1px solid #e5e7eb;
+  z-index: 300;
+  overflow: hidden;
+}
+
+.fk-search-suggestion-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem 0.85rem;
+  border: none;
+  border-bottom: 1px solid #f3f4f6;
+  background: #ffffff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fk-search-suggestion-item:last-child {
+  border-bottom: none;
+}
+
+.fk-search-suggestion-item:hover {
+  background: #f0f6ff;
+}
+
+.fk-search-suggestion-item img {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.fk-suggestion-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.fk-suggestion-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #111827;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fk-suggestion-sub {
+  font-size: 0.74rem;
+  color: #2874f0;
+  font-weight: 600;
+}
+
+.fk-suggestion-price {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #111827;
+}
+
+.fk-header-actions {
+  gap: 0.65rem;
+  flex-shrink: 0;
+}
+
+.fk-login-btn {
+  background: #ffffff;
+  color: #2874f0;
+  font-weight: 700;
+  padding: 0.45rem 1.25rem;
+  border-radius: 4px;
+  font-size: 0.86rem;
+}
+
+.fk-login-btn:hover {
+  background: #f8fafc;
+}
+
+.fk-register-link {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  padding: 0.45rem 0.9rem;
+  border-radius: 4px;
+  font-size: 0.84rem;
+}
+
+.fk-register-link:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.fk-nav-pill {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  padding: 0.42rem 0.78rem;
+  border-radius: 6px;
+  font-size: 0.84rem;
+}
+
+.fk-nav-pill:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.fk-badge {
+  background: #ffe500;
+  color: #111827;
+  font-weight: 800;
+  padding: 0.1rem 0.45rem;
+}
+
+.fk-profile-trigger {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  padding: 0.32rem 0.7rem;
+  border-radius: 6px;
+}
+
+.fk-avatar-circle {
+  background: #ffe500;
+  color: #111827;
+}
+
+/* Visual Category Strip */
+.fk-category-strip-card {
+  background: #ffffff;
+  border-radius: 10px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  margin-top: 0.85rem;
+  padding: 0.65rem 0.75rem;
+}
+
+.fk-category-strip {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.fk-category-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.fk-cat-tile {
+  flex: 1 0 92px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.5rem;
+  border: none;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 8px 8px 0 0;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.fk-cat-tile img {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #e5e7eb;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.fk-cat-tile span {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #1f2937;
+  white-space: nowrap;
+}
+
+.fk-cat-tile:hover {
+  background: #f0f6ff;
+}
+
+.fk-cat-tile:hover img {
+  transform: scale(1.06);
+  border-color: #2874f0;
+}
+
+.fk-cat-tile.active {
+  border-bottom-color: #2874f0;
+  background: #eff6ff;
+}
+
+.fk-cat-tile.active img {
+  border-color: #2874f0;
+}
+
+.fk-cat-tile.active span {
+  color: #2874f0;
+}
+
+/* Flipkart Sale Hero Banner */
+.fk-hero-banner {
+  background: linear-gradient(125deg, #172554 0%, #1d4ed8 52%, #2874f0 100%);
+  margin-top: 1rem;
+  margin-bottom: 1rem;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(29, 78, 216, 0.22);
+}
+
+.fk-hero-season-badge {
+  background: #ffe500 !important;
+  color: #111827 !important;
+  font-weight: 800;
+}
+
+.fk-hero-primary-cta {
+  background: #ff9f00;
+  color: #111827;
+  font-weight: 800;
+  border: none;
+}
+
+.fk-hero-primary-cta:hover {
+  background: #f59e0b;
+}
+
+.fk-hero-secondary-cta {
+  background: rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+
+.fk-hero-secondary-cta:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+/* Trust & Quick Deals Strip */
+.fk-trust-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.15rem;
+}
+
+.fk-trust-tile {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 0.75rem 0.9rem;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.fk-trust-tile:not(.fk-trust-static):hover {
+  transform: translateY(-2px);
+  border-color: #2874f0;
+  box-shadow: 0 4px 12px rgba(40, 116, 240, 0.12);
+}
+
+.fk-trust-static {
+  cursor: default;
+}
+
+.fk-trust-icon {
+  font-size: 1.45rem;
+  flex-shrink: 0;
+}
+
+.fk-trust-tile strong {
+  display: block;
+  font-size: 0.86rem;
+  color: #111827;
+}
+
+.fk-trust-tile small {
+  display: block;
+  font-size: 0.75rem;
+  color: #6b7280;
+}
+
+/* Deals of the Day & Recently Viewed Horizontal Shelves */
+.fk-deals-section {
+  background: #ffffff;
+  border-radius: 10px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  padding: 1rem 1.15rem;
+  margin-bottom: 1.25rem;
+}
+
+.fk-deals-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 0.75rem;
+  margin-bottom: 0.85rem;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.fk-deals-title-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.fk-deals-header h2 {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #111827;
+}
+
+.fk-deals-timer-pill {
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+}
+
+.fk-recent-sub {
+  font-size: 0.8rem;
+  color: #6b7280;
+}
+
+.fk-deals-view-all {
+  background: #2874f0;
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.45rem 0.95rem;
+  border-radius: 4px;
+}
+
+.fk-deals-view-all:hover {
+  background: #1d4ed8;
+}
+
+.fk-deals-scroll {
+  display: flex;
+  gap: 0.85rem;
+  overflow-x: auto;
+  padding-bottom: 0.35rem;
+  scrollbar-width: thin;
+}
+
+.fk-deal-mini-card {
+  flex: 0 0 165px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  background: #ffffff;
+  border: 1px solid #eef2f7;
+  border-radius: 8px;
+  padding: 0.65rem;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.fk-deal-mini-card:hover {
+  transform: translateY(-2px);
+  border-color: #bfdbfe;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.fk-deal-thumb {
+  width: 100%;
+  height: 130px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #f8fafc;
+  margin-bottom: 0.5rem;
+}
+
+.fk-deal-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.fk-deal-name {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #111827;
+  width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 0.25rem;
+}
+
+.fk-deal-price-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+}
+
+.fk-deal-price {
+  font-weight: 800;
+  color: #111827;
+}
+
+.fk-deal-off {
+  color: #388e3c;
+  font-weight: 700;
+}
+
+.fk-recent-cat {
+  font-size: 0.72rem;
+  color: #2874f0;
+  font-weight: 600;
+}
+
+/* Flipkart Product Card Refinements */
+.fk-product-card {
+  border-radius: 8px;
+  border: 1px solid #eef2f7;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+.fk-product-card:hover {
+  border-color: #bfdbfe;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.1);
+}
+
+.fk-photo-off-badge {
+  background: #388e3c;
+}
+
+.fk-card-assured {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #2874f0;
+  background: #eff6ff;
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+}
+
+.fk-card-rating-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0.35rem;
+}
+
+.fk-green-rating-pill {
+  background: #388e3c;
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+}
+
+.fk-rating-count {
+  font-size: 0.75rem;
+  color: #6b7280;
+  font-weight: 600;
+}
+
+.fk-card-pricing {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.25rem;
+}
+
+.fk-price-off-inline {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #388e3c;
+}
+
+.fk-card-delivery-hint {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #4b5563;
+  margin-bottom: 0.55rem;
+}
+
+.fk-card-actions {
+  border-top: 1px solid #f1f5f9;
+}
+
+.fk-btn-add-cart {
+  background: #ff9f00;
+  color: #111827;
+  font-weight: 700;
+  font-size: 0.8rem;
+  padding: 0.5rem 0.45rem;
+  border-radius: 6px;
+}
+
+.fk-btn-add-cart:hover:not(:disabled) {
+  background: #f59e0b;
+}
+
+.fk-btn-buy-now {
+  background: #fb641b;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.8rem;
+  padding: 0.5rem 0.45rem;
+  border-radius: 6px;
+}
+
+.fk-btn-buy-now:hover:not(:disabled) {
+  background: #ea580c;
+}
+
+@media (max-width: 960px) {
+  .fk-header-inner {
+    height: auto;
+    flex-wrap: wrap;
+    padding-top: 0.55rem;
+    padding-bottom: 0.65rem;
+    gap: 0.55rem;
+  }
+
+  .fk-header-search-wrap {
+    order: 3;
+    flex: 1 0 100%;
+    max-width: 100%;
+  }
+
+  .fk-trust-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .fk-orders-nav-btn,
+  .fk-nav-pill .cart-label {
+    display: none;
+  }
+
+  .fk-trust-strip {
     grid-template-columns: 1fr;
   }
 }

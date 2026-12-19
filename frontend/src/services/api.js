@@ -1,5 +1,12 @@
-// Centralized API client with credentials support
-const BASE_URL = ''; // Uses Vite proxy to http://localhost:8080 or same-origin
+// Centralized API client with credentials support (Vite dev proxy locally, VITE_API_BASE_URL on Vercel)
+export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+
+export async function apiFetchRaw(endpoint, options = {}) {
+  return fetch(`${API_BASE_URL}${endpoint}`, {
+    ...options,
+    credentials: 'include',
+  });
+}
 
 export async function apiRequest(endpoint, options = {}) {
   const defaultHeaders = {};
@@ -17,7 +24,7 @@ export async function apiRequest(endpoint, options = {}) {
   };
 
   try {
-    const response = await fetch(`${BASE_URL}${endpoint}`, config);
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, config);
 
     if (response.status === 401) {
       return { ok: false, status: 401, error: 'Unauthorized - Please sign in' };

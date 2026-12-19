@@ -74,7 +74,7 @@ public class GeminiChatService {
                     .collect(Collectors.joining("\n"));
 
             StringBuilder systemPrompt = new StringBuilder();
-            systemPrompt.append("You are the ShopKart (Shivanya Style) Shopping Assistant.\n");
+            systemPrompt.append("You are the ShopKart Shopping Assistant.\n");
             systemPrompt.append("Rules:\n");
             systemPrompt.append("1. Be concise, warm, helpful, and reply in clear natural language (under 80 words).\n");
             systemPrompt.append("2. Use ONLY real store data provided below. Never invent prices, fake orders, or discounts.\n");

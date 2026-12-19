@@ -32,6 +32,7 @@ function AppContent() {
   const [selectedProductId, setSelectedProductId] = useState(initialHashProductId);
   const [selectedProductPreview, setSelectedProductPreview] = useState(null);
   const [queryPrefill, setQueryPrefill] = useState(null);
+  const [headerSearchQuery, setHeaderSearchQuery] = useState('');
 
   useEffect(() => {
     const onHashChange = () => {
@@ -94,13 +95,34 @@ function AppContent() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleHeaderSearch = (query) => {
+    setHeaderSearchQuery(query);
+    if (typeof window !== 'undefined' && parseProductHash()) {
+      window.history.pushState(null, '', window.location.pathname + window.location.search);
+    }
+    if (currentRoute !== 'home') {
+      setCurrentRoute('home');
+    }
+  };
+
   return (
     <>
       {currentRoute === 'admin-dashboard' ? (
         <AdminDashboard navigateTo={navigateTo} />
       ) : (
         <div id="app">
-          <Header currentRoute={currentRoute} navigateTo={navigateTo} />
+          <Header
+            currentRoute={currentRoute}
+            navigateTo={navigateTo}
+            searchQuery={headerSearchQuery}
+            onSearchSubmit={handleHeaderSearch}
+            onOpenProduct={handleOpenProduct}
+            onResetHome={() => {
+              setSelectedCategory('All');
+              setHeaderSearchQuery('');
+              navigateTo('home');
+            }}
+          />
 
           <main className="container" style={{ minHeight: 'calc(100vh - 400px)' }}>
             {currentRoute === 'home' && (
@@ -109,6 +131,8 @@ function AppContent() {
                 onSelectCategory={setSelectedCategory}
                 onOpenProduct={handleOpenProduct}
                 navigateTo={navigateTo}
+                externalSearchQuery={headerSearchQuery}
+                onSyncSearchQuery={setHeaderSearchQuery}
               />
             )}
             {currentRoute === 'product' && selectedProductId && (

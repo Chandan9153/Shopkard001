@@ -1,11 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { apiRequest } from '../services/api';
+import { apiRequest, apiFetchRaw } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
 export async function downloadPaymentSlipPdf(orderId) {
-  const response = await fetch(`/api/orders/${encodeURIComponent(orderId)}/slip`, {
+  const response = await apiFetchRaw(`/api/orders/${encodeURIComponent(orderId)}/slip`, {
     method: 'GET',
-    credentials: 'include',
   });
   if (!response.ok) {
     throw new Error('Could not download payment slip');

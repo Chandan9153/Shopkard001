@@ -1,0 +1,6 @@
+target/
+.env
+*.env.local
+*.log
+*.mv.db
+*.trace.db

@@ -11,7 +11,7 @@ export default function RazorpayModal({ isOpen, paymentData, onConfirm, onCancel
         <div className="rzp-header">
           <div className="rzp-title">
             <span className="rzp-badge">Razorpay [Test Mode]</span>
-            <h4>{paymentData.storeName || 'Shopkart'}</h4>
+            <h4>{paymentData.storeName || 'ShopKart'}</h4>
           </div>
           <button className="modal-close-btn" style={{ color: '#fff' }} onClick={onCancel}>
             &times;
