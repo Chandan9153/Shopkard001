@@ -5495,12 +5495,12 @@ body {
 
 
 /* =========================================================
-   Flipkart-Inspired ShopKart Storefront Theme
+   ShopKart Signature Storefront Theme (Emerald Teal & Gold)
    ========================================================= */
 .fk-header {
-  background: #2874f0;
+  background: linear-gradient(90deg, #064e3b 0%, #0f766e 100%);
   border-bottom: none;
-  box-shadow: 0 2px 10px rgba(40, 116, 240, 0.25);
+  box-shadow: 0 2px 12px rgba(6, 78, 59, 0.28);
 }
 
 .fk-header-inner {
@@ -5551,7 +5551,7 @@ body {
   font-weight: 700;
 }
 
-/* Global Search Bar inside Flipkart Header */
+/* Global Search Bar inside ShopKart Header */
 .fk-header-search-wrap {
   flex: 1;
   max-width: 540px;
@@ -5590,7 +5590,7 @@ body {
 .fk-header-search-btn {
   border: none;
   background: #ffffff;
-  color: #2874f0;
+  color: #0f766e;
   padding: 0 0.85rem;
   height: 100%;
   cursor: pointer;
@@ -5599,7 +5599,7 @@ body {
 }
 
 .fk-header-search-btn:hover {
-  background: #f0f5ff;
+  background: #f0fdfa;
 }
 
 .fk-search-suggestions {
@@ -5633,7 +5633,7 @@ body {
 }
 
 .fk-search-suggestion-item:hover {
-  background: #f0f6ff;
+  background: #f0fdfa;
 }
 
 .fk-search-suggestion-item img {
@@ -5662,7 +5662,7 @@ body {
 
 .fk-suggestion-sub {
   font-size: 0.74rem;
-  color: #2874f0;
+  color: #0f766e;
   font-weight: 600;
 }
 
@@ -5679,7 +5679,7 @@ body {
 
 .fk-login-btn {
   background: #ffffff;
-  color: #2874f0;
+  color: #0f766e;
   font-weight: 700;
   padding: 0.45rem 1.25rem;
   border-radius: 4px;
@@ -5789,34 +5789,34 @@ body {
 }
 
 .fk-cat-tile:hover {
-  background: #f0f6ff;
+  background: #f0fdfa;
 }
 
 .fk-cat-tile:hover img {
   transform: scale(1.06);
-  border-color: #2874f0;
+  border-color: #0f766e;
 }
 
 .fk-cat-tile.active {
-  border-bottom-color: #2874f0;
-  background: #eff6ff;
+  border-bottom-color: #0f766e;
+  background: #f0fdfa;
 }
 
 .fk-cat-tile.active img {
-  border-color: #2874f0;
+  border-color: #0f766e;
 }
 
 .fk-cat-tile.active span {
-  color: #2874f0;
+  color: #0f766e;
 }
 
-/* Flipkart Sale Hero Banner */
+/* ShopKart Hero Banner */
 .fk-hero-banner {
-  background: linear-gradient(125deg, #172554 0%, #1d4ed8 52%, #2874f0 100%);
+  background: linear-gradient(125deg, #064e3b 0%, #0f766e 52%, #0d9488 100%);
   margin-top: 1rem;
   margin-bottom: 1rem;
   border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(29, 78, 216, 0.22);
+  box-shadow: 0 8px 24px rgba(15, 118, 110, 0.24);
 }
 
 .fk-hero-season-badge {
@@ -5869,8 +5869,8 @@ body {
 
 .fk-trust-tile:not(.fk-trust-static):hover {
   transform: translateY(-2px);
-  border-color: #2874f0;
-  box-shadow: 0 4px 12px rgba(40, 116, 240, 0.12);
+  border-color: #0f766e;
+  box-shadow: 0 4px 12px rgba(15, 118, 110, 0.14);
 }
 
 .fk-trust-static {
@@ -5941,7 +5941,7 @@ body {
 }
 
 .fk-deals-view-all {
-  background: #2874f0;
+  background: #0f766e;
   color: #ffffff;
   font-size: 0.78rem;
   font-weight: 700;
@@ -5950,7 +5950,7 @@ body {
 }
 
 .fk-deals-view-all:hover {
-  background: #1d4ed8;
+  background: #115e59;
 }
 
 .fk-deals-scroll {
@@ -5977,7 +5977,7 @@ body {
 
 .fk-deal-mini-card:hover {
   transform: translateY(-2px);
-  border-color: #bfdbfe;
+  border-color: #99f6e4;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
 }
 
@@ -6026,11 +6026,11 @@ body {
 
 .fk-recent-cat {
   font-size: 0.72rem;
-  color: #2874f0;
+  color: #0f766e;
   font-weight: 600;
 }
 
-/* Flipkart Product Card Refinements */
+/* ShopKart Product Card Refinements */
 .fk-product-card {
   border-radius: 8px;
   border: 1px solid #eef2f7;
@@ -6038,7 +6038,7 @@ body {
 }
 
 .fk-product-card:hover {
-  border-color: #bfdbfe;
+  border-color: #99f6e4;
   box-shadow: 0 10px 24px rgba(15, 23, 42, 0.1);
 }
 
@@ -6049,8 +6049,8 @@ body {
 .fk-card-assured {
   font-size: 0.68rem;
   font-weight: 700;
-  color: #2874f0;
-  background: #eff6ff;
+  color: #0f766e;
+  background: #f0fdfa;
   padding: 0.1rem 0.35rem;
   border-radius: 4px;
 }
@@ -6162,7 +6162,7 @@ body {
 
 /* Interactive ShopKart Multi-Poster Themes & Tabs */
 .sk-poster-theme-0 {
-  background: linear-gradient(125deg, #172554 0%, #1d4ed8 52%, #2874f0 100%);
+  background: linear-gradient(125deg, #064e3b 0%, #0f766e 52%, #0d9488 100%);
 }
 
 .sk-poster-theme-1 {
@@ -6286,13 +6286,13 @@ body {
 }
 
 .sk-size-chip:hover:not(:disabled) {
-  border-color: #2874f0;
-  color: #2874f0;
+  border-color: #0f766e;
+  color: #0f766e;
 }
 
 .sk-size-chip.active {
-  background: #2874f0;
-  border-color: #2874f0;
+  background: #0f766e;
+  border-color: #0f766e;
   color: #ffffff;
 }
 
