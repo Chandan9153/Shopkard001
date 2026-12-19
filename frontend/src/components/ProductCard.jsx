@@ -22,7 +22,7 @@ export default function ProductCard({
   const hasMrp = originalPrice > sellingPrice && sellingPrice > 0;
   const discountPercent = calculateDiscountPercent(sellingPrice, originalPrice);
   const hasRating = product.rating !== null && product.rating !== undefined && Number(product.rating) > 0;
-  const isFreeDelivery = sellingPrice >= 1999;
+  const isFreeDelivery = sellingPrice >= 999;
 
   const availableSizes = Array.isArray(product.sizes) && product.sizes.length > 0
     ? product.sizes

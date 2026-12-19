@@ -46,7 +46,7 @@ public class FaqSeeder implements CommandLineRunner {
                 ),
                 new Faq(
                         "What are the delivery charges and shipping time?",
-                        "Orders typically arrive within 4-5 business days across India. Shipping is FREE on orders of Rs. 1999 or above (Rs. 99 below Rs. 1999). Enter your 6-digit PIN code on any product page or at checkout to check area availability.",
+                        "Orders typically arrive within 4-5 business days across India. Shipping is FREE on orders of Rs. 999 or above (Rs. 99 below Rs. 999). Enter your 6-digit PIN code on any product page or at checkout to check area availability.",
                         "delivery,shipping,ship,charges,charge,pincode,pin code,days,arrive,when",
                         "DELIVERY"
                 ),

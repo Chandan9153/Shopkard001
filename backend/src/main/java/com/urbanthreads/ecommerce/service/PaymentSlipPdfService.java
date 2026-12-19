@@ -130,7 +130,7 @@ public class PaymentSlipPdfService {
         BigDecimal discount = order.getDiscountAmount() != null ? order.getDiscountAmount() : BigDecimal.ZERO;
         BigDecimal shipping = order.getShippingAmount() != null
                 ? order.getShippingAmount()
-                : (subtotal.compareTo(new BigDecimal("1999.00")) < 0 && subtotal.compareTo(BigDecimal.ZERO) > 0
+                : (subtotal.compareTo(new BigDecimal("999.00")) < 0 && subtotal.compareTo(BigDecimal.ZERO) > 0
                     ? new BigDecimal("99.00")
                     : BigDecimal.ZERO);
         BigDecimal total = order.getTotalAmount() != null ? order.getTotalAmount() : subtotal.add(shipping).subtract(discount);

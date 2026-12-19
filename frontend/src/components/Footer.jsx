@@ -30,7 +30,7 @@ export default function Footer({ onCategoryClick, navigateTo }) {
           <h4>Customer Care</h4>
           <ul>
             <li><a href="#orders" onClick={(e) => { e.preventDefault(); navigateTo('orders'); }}>Track Orders</a></li>
-            <li><a href="#shipping" onClick={(e) => { e.preventDefault(); alert('Free standard shipping on all orders above ₹1,999!'); }}>Shipping & Delivery</a></li>
+            <li><a href="#shipping" onClick={(e) => { e.preventDefault(); alert('Free standard shipping on all orders of ₹999 and above!'); }}>Shipping & Delivery</a></li>
             <li><a href="#security" onClick={(e) => { e.preventDefault(); navigateTo('security'); }}>Account Security</a></li>
             <li><a href="#support-queries" onClick={(e) => { e.preventDefault(); navigateTo('support-queries'); }}>Support &amp; Queries</a></li>
           </ul>

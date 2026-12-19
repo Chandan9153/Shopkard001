@@ -184,6 +184,8 @@ export default function HomePage({
   const [categories, setCategories] = useState([]);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [productsLoadError, setProductsLoadError] = useState(false);
+  const [reloadNonce, setReloadNonce] = useState(0);
   const [toastMessage, setToastMessage] = useState(null);
 
   // Storefront filter, search, sort & mobile drawer state
@@ -234,6 +236,7 @@ export default function HomePage({
   useEffect(() => {
     async function fetchProducts() {
       setLoading(true);
+      setProductsLoadError(false);
       let endpoint = '/api/products';
       if (selectedCategory && selectedCategory !== 'All') {
         endpoint += `?category=${encodeURIComponent(selectedCategory)}`;
@@ -248,11 +251,12 @@ export default function HomePage({
         setProducts(filtered);
       } else {
         setProducts([]);
+        setProductsLoadError(true);
       }
       setLoading(false);
     }
     fetchProducts();
-  }, [selectedCategory]);
+  }, [selectedCategory, reloadNonce]);
 
   const orderedCategories = useMemo(() => {
     const byName = new Map(categories.map((c) => [c.categoryName, c]));
@@ -733,7 +737,7 @@ export default function HomePage({
         <div className="fk-trust-tile fk-trust-static">
           <span className="fk-trust-icon">🚚</span>
           <div>
-            <strong>Free Delivery ₹1,999+</strong>
+            <strong>Free Delivery ₹999+</strong>
             <small>7-Day Easy Returns &amp; COD</small>
           </div>
         </div>
@@ -989,6 +993,19 @@ export default function HomePage({
           {/* Products Grid */}
           {loading ? (
             <div style={{ textAlign: 'center', padding: '4rem' }}>Loading collection...</div>
+          ) : productsLoadError ? (
+            <div className="empty-state">
+              <div className="empty-icon">⚠️</div>
+              <h3>Unable to load products</h3>
+              <p>The store server is reconnecting. Please try again in a moment.</p>
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => setReloadNonce((n) => n + 1)}
+              >
+                Retry
+              </button>
+            </div>
           ) : displayedProducts.length === 0 ? (
             <div className="empty-state">
               <div className="empty-icon">🏷️</div>

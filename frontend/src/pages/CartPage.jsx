@@ -682,7 +682,7 @@ export default function CartPage({ navigateTo }) {
           </div>
           {Number(cart.shipping) > 0 && (
             <small style={{ color: '#6b7280', display: 'block', marginBottom: '0.5rem' }}>
-              Add ₹{(1999 - cart.subtotal).toFixed(2)} more for FREE shipping
+              Add ₹{Math.max(0, 999 - cart.subtotal).toFixed(2)} more for FREE shipping
             </small>
           )}
           {appliedCoupon && discountAmount > 0 && (

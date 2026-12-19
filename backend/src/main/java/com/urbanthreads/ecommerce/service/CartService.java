@@ -31,7 +31,7 @@ public class CartService {
     @Value("${app.shipping.fixed-charge:99.00}")
     private BigDecimal shippingCharge;
 
-    @Value("${app.shipping.free-threshold:1999.00}")
+    @Value("${app.shipping.free-threshold:999.00}")
     private BigDecimal freeShippingThreshold;
 
     public CartService(CartItemRepository cartItemRepository,
