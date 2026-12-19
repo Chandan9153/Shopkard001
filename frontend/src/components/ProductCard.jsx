@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   calculateDiscountPercent,
   handleImageError,
@@ -23,6 +23,17 @@ export default function ProductCard({
   const discountPercent = calculateDiscountPercent(sellingPrice, originalPrice);
   const hasRating = product.rating !== null && product.rating !== undefined && Number(product.rating) > 0;
   const isFreeDelivery = sellingPrice >= 1999;
+
+  const availableSizes = Array.isArray(product.sizes) && product.sizes.length > 0
+    ? product.sizes
+    : (product.categoryName === 'Kids' ? ['2-3Y', '4-5Y', '6-7Y', '8-9Y'] : ['S', 'M', 'L', 'XL']);
+  const defaultSize = availableSizes.includes('M') ? 'M' : availableSizes[0];
+  const [selectedSize, setSelectedSize] = useState(defaultSize);
+
+  const getSizeQty = (sz) => {
+    if (!product.sizeStock || typeof product.sizeStock !== 'object') return null;
+    return product.sizeStock[sz] ?? null;
+  };
 
   return (
     <div className="product-card fk-product-card" onClick={() => onProductClick(product)}>
@@ -49,6 +60,8 @@ export default function ProductCard({
             </span>
           )}
         </div>
+
+        <span className="sk-card-quickview-pill">👁 Quick View</span>
 
         {onToggleWishlist && (
           <button
@@ -90,7 +103,7 @@ export default function ProductCard({
           </div>
         )}
 
-        {/* Flipkart-style Selling Price + MRP + Green % off */}
+        {/* ShopKart Selling Price + MRP + Green % off */}
         <div className="card-pricing fk-card-pricing">
           <span className="price-text">₹{sellingPrice.toLocaleString('en-IN')}</span>
           {hasMrp && (
@@ -107,19 +120,44 @@ export default function ProductCard({
           {isFreeDelivery ? '🚚 Free delivery' : '💳 COD & Easy Returns'}
         </div>
 
+        {/* Interactive Quick Size Selector */}
+        {product.stock > 0 && (
+          <div className="sk-card-sizes" onClick={(e) => e.stopPropagation()}>
+            <span className="sk-size-label">Size:</span>
+            <div className="sk-size-pills">
+              {availableSizes.slice(0, 5).map((sz) => {
+                const szQty = getSizeQty(sz);
+                const out = szQty !== null && szQty <= 0;
+                return (
+                  <button
+                    key={sz}
+                    type="button"
+                    disabled={out}
+                    className={`sk-size-chip ${selectedSize === sz ? 'active' : ''}`}
+                    onClick={() => setSelectedSize(sz)}
+                    title={szQty !== null ? `${sz}: ${szQty} in stock` : sz}
+                  >
+                    {sz}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         <div className="card-footer-action fk-card-actions" onClick={(e) => e.stopPropagation()}>
           <button
             type="button"
             className="btn fk-btn-add-cart"
-            onClick={() => onAddToCart(product.id)}
+            onClick={() => onAddToCart(product.id, selectedSize)}
             disabled={product.stock <= 0}
           >
-            🛒 Add to Cart
+            🛒 Add ({selectedSize})
           </button>
           <button
             type="button"
             className="btn fk-btn-buy-now"
-            onClick={() => onBuyNow(product.id)}
+            onClick={() => onBuyNow(product.id, selectedSize)}
             disabled={product.stock <= 0}
           >
             {product.stock > 0 ? '⚡ Buy Now' : 'Sold Out'}

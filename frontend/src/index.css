@@ -6158,3 +6158,146 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Interactive ShopKart Multi-Poster Themes & Tabs */
+.sk-poster-theme-0 {
+  background: linear-gradient(125deg, #172554 0%, #1d4ed8 52%, #2874f0 100%);
+}
+
+.sk-poster-theme-1 {
+  background: linear-gradient(125deg, #4c0519 0%, #9f1239 54%, #be123c 100%);
+}
+
+.sk-poster-theme-2 {
+  background: linear-gradient(125deg, #0f172a 0%, #065f46 56%, #047857 100%);
+}
+
+.sk-poster-theme-3 {
+  background: linear-gradient(125deg, #1e293b 0%, #334155 55%, #b45309 100%);
+}
+
+.fk-hero-banner {
+  transition: background 0.45s ease;
+}
+
+.sk-poster-coupon-pill {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fef08a;
+  border: 1px dashed rgba(254, 240, 138, 0.7);
+  font-size: 0.74rem;
+  font-weight: 800;
+  padding: 0.24rem 0.7rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.sk-poster-coupon-pill:hover {
+  background: rgba(255, 255, 255, 0.28);
+  transform: translateY(-1px);
+}
+
+.sk-poster-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 1.15rem;
+}
+
+.sk-poster-tab-btn {
+  background: rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.sk-poster-tab-btn:hover {
+  background: rgba(255, 255, 255, 0.26);
+  color: #ffffff;
+}
+
+.sk-poster-tab-btn.active {
+  background: #ffffff;
+  color: #111827;
+  border-color: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+}
+
+/* Interactive Card Quick-View & Size Selector */
+.sk-card-quickview-pill {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%) translateY(6px);
+  background: rgba(17, 24, 39, 0.84);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.28rem 0.75rem;
+  border-radius: 999px;
+  opacity: 0;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.fk-product-card:hover .sk-card-quickview-pill {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.sk-card-sizes {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.sk-size-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #6b7280;
+}
+
+.sk-size-pills {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-wrap: wrap;
+}
+
+.sk-size-chip {
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  color: #374151;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0.14rem 0.42rem;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.sk-size-chip:hover:not(:disabled) {
+  border-color: #2874f0;
+  color: #2874f0;
+}
+
+.sk-size-chip.active {
+  background: #2874f0;
+  border-color: #2874f0;
+  color: #ffffff;
+}
+
+.sk-size-chip:disabled {
+  opacity: 0.38;
+  text-decoration: line-through;
+  cursor: not-allowed;
+}

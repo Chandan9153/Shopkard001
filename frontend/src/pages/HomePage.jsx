@@ -29,6 +29,79 @@ const CATEGORY_THUMBNAILS = {
   'Winter Wear': 'https://images.unsplash.com/photo-1544441893-675973e31985?auto=format&fit=crop&w=240&q=80',
 };
 
+const SHOPKART_POSTERS = [
+  {
+    id: 0,
+    tabLabel: 'Grand Fashion Sale',
+    badge: 'SHOPKART GRAND SALE 2026',
+    promoChip: '🔥 UP TO 50% OFF',
+    title: 'ShopKart Signature Styles for Your Everyday Wardrobe',
+    subtitle: 'Curated shirts, dresses, ethnic ensembles & hoodies with size-wise stock, 6-digit PIN delivery checks, and instant savings.',
+    ctaLabel: 'Explore All Styles →',
+    secondaryLabel: '💸 Under ₹999 Steals',
+    categoryTarget: 'All',
+    minDiscount: 0,
+    maxPrice: 8000,
+    themeClass: 'sk-poster-theme-0',
+  },
+  {
+    id: 1,
+    tabLabel: 'Festive & Ethnic',
+    badge: 'SHOPKART FESTIVE EDIT',
+    promoChip: '✨ FLAT 40%+ OFF',
+    title: 'Handcrafted Kurtas, Silk Sarees & Festive Ensembles',
+    subtitle: 'Celebrate every occasion in breathable Chanderi, Lucknowi Chikankari, and rich woven borders crafted to stand out.',
+    ctaLabel: 'Shop Ethnic Wear →',
+    secondaryLabel: '🎟️ Extra 20% Off (ORDER20)',
+    categoryTarget: 'Ethnic Wear',
+    minDiscount: 0,
+    maxPrice: 8000,
+    themeClass: 'sk-poster-theme-1',
+  },
+  {
+    id: 2,
+    tabLabel: 'Streetwear Drop',
+    badge: 'NEW SEASON STREETWEAR',
+    promoChip: '⚡ 450 GSM TERRY',
+    title: 'Oversized Hoodies, Graphic Box Tees & Cargo Joggers',
+    subtitle: 'Heavyweight organic French Terry silhouettes engineered for all-day comfort and crisp street-ready layering.',
+    ctaLabel: 'Shop Hoodies & Tees →',
+    secondaryLabel: '💸 Under ₹999 Steals',
+    categoryTarget: 'Hoodies & Tees',
+    minDiscount: 0,
+    maxPrice: 8000,
+    themeClass: 'sk-poster-theme-2',
+  },
+  {
+    id: 3,
+    tabLabel: 'Menswear & Winter',
+    badge: 'WORKWEAR & WINTER',
+    promoChip: '🧥 FROM ₹899',
+    title: 'Crisp Oxford Shirts, Tailored Chinos & Winter Coats',
+    subtitle: 'Sharp office-to-weekend tailoring paired with insulated puffers, shackets, and wool-blend outerwear.',
+    ctaLabel: 'Shop Men & Winter →',
+    secondaryLabel: '🔥 40%+ OFF Steals',
+    categoryTarget: 'Men',
+    minDiscount: 0,
+    maxPrice: 8000,
+    themeClass: 'sk-poster-theme-3',
+  },
+];
+
+function getSecondsToMidnight() {
+  const now = new Date();
+  const midnight = new Date(now);
+  midnight.setHours(23, 59, 59, 999);
+  return Math.max(0, Math.floor((midnight.getTime() - now.getTime()) / 1000));
+}
+
+function formatCountdown(totalSecs) {
+  const hrs = String(Math.floor(totalSecs / 3600)).padStart(2, '0');
+  const mins = String(Math.floor((totalSecs % 3600) / 60)).padStart(2, '0');
+  const secs = String(totalSecs % 60).padStart(2, '0');
+  return `${hrs}h : ${mins}m : ${secs}s`;
+}
+
 const DEFAULT_FILTERS = {
   subTypes: [],
   genders: [],
@@ -113,7 +186,7 @@ export default function HomePage({
   const [loading, setLoading] = useState(true);
   const [toastMessage, setToastMessage] = useState(null);
 
-  // Flipkart-style filter, search, sort & mobile drawer state
+  // Storefront filter, search, sort & mobile drawer state
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [searchTerm, setSearchTerm] = useState(externalSearchQuery || '');
   const [sortBy, setSortBy] = useState('relevance');
@@ -123,6 +196,12 @@ export default function HomePage({
   const [heroIndex, setHeroIndex] = useState(0);
   const [heroPaused, setHeroPaused] = useState(false);
   const [recentlyViewed, setRecentlyViewed] = useState([]);
+  const [dealSecondsLeft, setDealSecondsLeft] = useState(getSecondsToMidnight);
+
+  useEffect(() => {
+    const t = setInterval(() => setDealSecondsLeft(getSecondsToMidnight()), 1000);
+    return () => clearInterval(t);
+  }, []);
 
   useEffect(() => {
     setSearchTerm(externalSearchQuery || '');
@@ -236,9 +315,11 @@ export default function HomePage({
     if (heroProducts.length <= 1 || heroPaused) return undefined;
     const timer = setInterval(() => {
       setHeroIndex((prev) => (prev + 1) % heroProducts.length);
-    }, 2000);
+    }, 2800);
     return () => clearInterval(timer);
   }, [heroProducts.length, heroPaused]);
+
+  const activePoster = SHOPKART_POSTERS[heroIndex % SHOPKART_POSTERS.length];
 
   const activeHeroProduct = heroProducts.length > 0 ? heroProducts[heroIndex % heroProducts.length] : null;
   const activeHeroDiscount = activeHeroProduct
@@ -410,7 +491,7 @@ export default function HomePage({
         </div>
       )}
 
-      {/* Flipkart-Style Visual Category Strip */}
+      {/* ShopKart Visual Category Strip */}
       <div className="fk-category-strip-card">
         <div className="fk-category-strip">
           <button
@@ -439,12 +520,16 @@ export default function HomePage({
         </div>
       </div>
 
-      {/* Flipkart Big Fashion Days Hero Banner with 2s Interactive Sale Image Showcase */}
-      <div className="hero-banner fk-hero-banner">
+      {/* ShopKart Interactive Promotional Poster Banner */}
+      <div
+        className={`hero-banner fk-hero-banner ${activePoster.themeClass}`}
+        onMouseEnter={() => setHeroPaused(true)}
+        onMouseLeave={() => setHeroPaused(false)}
+      >
         <div className="hero-content">
           <div className="hero-badge-row">
             <span className="badge fk-hero-season-badge">
-              BIG FASHION DAYS 2026
+              {activePoster.badge}
             </span>
             <button
               type="button"
@@ -456,37 +541,72 @@ export default function HomePage({
               }}
               title="Browse Sale Items"
             >
-              🔥 SALE UP TO 50% OFF
+              {activePoster.promoChip}
+            </button>
+            <button
+              type="button"
+              className="sk-poster-coupon-pill"
+              onClick={() => {
+                localStorage.setItem('shopkart_preferred_coupon', 'ORDER20');
+                showNotification('Coupon ORDER20 (20% OFF on ₹2,000+) saved for Cart!');
+              }}
+              title="Save ORDER20 coupon for checkout"
+            >
+              🎟️ Code: ORDER20
             </button>
           </div>
 
-          <h1>Flipkart-Style Fashion Deals, Built for Everyday Wardrobe</h1>
-          <p>
-            Shop curated Men&apos;s, Women&apos;s, Kids &amp; Ethnic styles with size-wise stock, 6-digit PIN delivery checks, and instant order-time savings.
-          </p>
+          <h1 key={`poster-title-${activePoster.id}`} className="hero-fade-in">
+            {activePoster.title}
+          </h1>
+          <p>{activePoster.subtitle}</p>
 
           <div className="hero-cta-group">
             <button
               type="button"
               className="btn fk-hero-primary-cta"
               onClick={() => {
-                onSelectCategory('All');
+                onSelectCategory(activePoster.categoryTarget);
                 setFilters(DEFAULT_FILTERS);
               }}
             >
-              Explore All Styles →
+              {activePoster.ctaLabel}
             </button>
             <button
               type="button"
               className="btn fk-hero-secondary-cta"
               onClick={() => {
-                onSelectCategory('All');
-                setFilters({ ...DEFAULT_FILTERS, minPrice: 0, maxPrice: 999 });
-                setSortBy('price-asc');
+                if (activePoster.id === 1) {
+                  localStorage.setItem('shopkart_preferred_coupon', 'ORDER20');
+                  showNotification('ORDER20 (20% OFF ₹2,000+) applied for your next cart checkout!');
+                } else if (activePoster.id === 3) {
+                  onSelectCategory('All');
+                  setFilters({ ...DEFAULT_FILTERS, minDiscount: 40 });
+                  setSortBy('discount');
+                } else {
+                  onSelectCategory('All');
+                  setFilters({ ...DEFAULT_FILTERS, minPrice: 0, maxPrice: 999 });
+                  setSortBy('price-asc');
+                }
               }}
             >
-              💸 Under ₹999 Steals
+              {activePoster.secondaryLabel}
             </button>
+          </div>
+
+          <div className="sk-poster-tabs" role="tablist" aria-label="ShopKart promotional posters">
+            {SHOPKART_POSTERS.map((poster) => (
+              <button
+                key={poster.id}
+                type="button"
+                role="tab"
+                aria-selected={activePoster.id === poster.id}
+                className={`sk-poster-tab-btn ${activePoster.id === poster.id ? 'active' : ''}`}
+                onClick={() => setHeroIndex(poster.id)}
+              >
+                {poster.tabLabel}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -563,7 +683,7 @@ export default function HomePage({
         </div>
       </div>
 
-      {/* Flipkart Trust & Quick Deals Strip */}
+      {/* ShopKart Trust & Quick Deals Strip */}
       <div className="fk-trust-strip">
         <button
           type="button"
@@ -619,13 +739,13 @@ export default function HomePage({
         </div>
       </div>
 
-      {/* Flipkart-Style Deals of the Day Shelf */}
+      {/* ShopKart Deals of the Day Shelf */}
       {!loading && dealProducts.length > 0 && selectedCategory === 'All' && !searchTerm.trim() && (
         <section className="fk-deals-section">
           <div className="fk-deals-header">
             <div className="fk-deals-title-group">
               <h2>Deals of the Day</h2>
-              <span className="fk-deals-timer-pill">⏱ Limited-Time Fashion Steals</span>
+              <span className="fk-deals-timer-pill">⏱ Ends in {formatCountdown(dealSecondsLeft)}</span>
             </div>
             <button
               type="button"
@@ -664,7 +784,7 @@ export default function HomePage({
         </section>
       )}
 
-      {/* Flipkart-Style Recently Viewed Shelf */}
+      {/* ShopKart Recently Viewed Shelf */}
       {recentlyViewed.length > 0 && (
         <section className="fk-deals-section fk-recent-section">
           <div className="fk-deals-header">
@@ -719,7 +839,7 @@ export default function HomePage({
         </div>
       </div>
 
-      {/* Flipkart-Style Two-Column Shop Layout: Left Filters Sidebar + Right Products Area */}
+      {/* ShopKart Two-Column Catalog Layout: Left Filters Sidebar + Right Products Area */}
       <div className={`shop-layout ${desktopFiltersVisible ? '' : 'filters-minimized'}`}>
         {mobileFiltersOpen && (
           <div className="fk-mobile-backdrop" onClick={() => setMobileFiltersOpen(false)} />
@@ -885,8 +1005,8 @@ export default function HomePage({
                   <ProductCard
                     key={product.id}
                     product={product}
-                    onAddToCart={(id) => handleAddToCart(id, 1)}
-                    onBuyNow={(id) => handleBuyNow(id, 1)}
+                    onAddToCart={(id, sz) => handleAddToCart(id, 1, sz)}
+                    onBuyNow={(id, sz) => handleBuyNow(id, 1, sz)}
                     onProductClick={(p) => onOpenProduct && onOpenProduct(p)}
                     isWishlisted={isWishlisted(product.id)}
                     onToggleWishlist={handleToggleWishlist}

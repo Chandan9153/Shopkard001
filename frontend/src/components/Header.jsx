@@ -78,12 +78,12 @@ export default function Header({
               <span className="brand-name fk-brand-name">ShopKart</span>
             </div>
             <span className="fk-explore-plus">
-              Explore <strong>Plus</strong> <span className="fk-plus-star">✦</span>
+              Fashion <strong>Store</strong> <span className="fk-plus-star">✦</span>
             </span>
           </div>
         </div>
 
-        {/* Flipkart-style Global Search Bar with Live Product Suggestions */}
+        {/* ShopKart Global Search Bar with Live Product Suggestions */}
         <div className="fk-header-search-wrap" ref={searchWrapRef}>
           <form className="fk-header-search-form" onSubmit={handleSubmit}>
             <input
