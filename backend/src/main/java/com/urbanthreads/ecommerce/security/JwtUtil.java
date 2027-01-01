@@ -23,10 +23,12 @@ public class JwtUtil {
     private final int expirationHours;
 
     public JwtUtil(
-            @Value("${app.jwt.secret:UrbanThreadsSecretSuperKey2026SecureJwtEncodingMustBeAtLeast32BytesLong!}") String secret,
+            @Value("${app.jwt.secret:}") String secret,
             @Value("${app.jwt.expiration-hours:2}") int expirationHours) {
-        if (secret.length() < 32) {
-            throw new IllegalArgumentException("JWT secret must be at least 32 characters");
+        if (secret == null || secret.isBlank() || secret.trim().length() < 32) {
+            throw new IllegalArgumentException(
+                    "JWT_SECRET environment variable must be set to a secret of at least 32 characters; "
+                            + "there is no default JWT secret.");
         }
         this.signingKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.expirationHours = expirationHours;
