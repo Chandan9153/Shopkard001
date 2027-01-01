@@ -48,7 +48,7 @@ public class ProductService {
             products = productRepository.findAll();
         }
 
-        return products.stream().map(this::mapToProductResponse).collect(Collectors.toList());
+        return mapToProductResponses(products);
     }
 
     @Transactional(readOnly = true)
@@ -82,10 +82,49 @@ public class ProductService {
             combined.add(p);
         }
 
-        return combined.stream().limit(6).map(this::mapToProductResponse).collect(Collectors.toList());
+        return mapToProductResponses(combined.stream().limit(6).collect(Collectors.toList()));
+    }
+
+    // Bulk mapping for listings: reviews and size-stock for every product are
+    // loaded with one query each. Mapping product-by-product issued ~3 extra
+    // queries per product, which took ~90s for 120 products against the
+    // remote Aiven database.
+    public List<ProductResponse> mapToProductResponses(List<Product> products) {
+        List<Long> ids = products.stream()
+                .map(Product::getProductId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+
+        Map<Long, List<ProductReview>> reviewsByProduct = new HashMap<>();
+        if (!ids.isEmpty()) {
+            for (ProductReview review : productReviewRepository.findByProduct_ProductIdInOrderByCreatedAtDesc(ids)) {
+                if (!review.isHiddenByAdmin()) {
+                    reviewsByProduct.computeIfAbsent(review.getProduct().getProductId(), k -> new ArrayList<>())
+                            .add(review);
+                }
+            }
+        }
+
+        Map<Long, Map<String, Integer>> sizeStockByProduct = productSizeService.getSizeStockMaps(products);
+
+        return products.stream()
+                .map(product -> mapToProductResponse(
+                        product,
+                        reviewsByProduct.getOrDefault(product.getProductId(), Collections.emptyList()),
+                        sizeStockByProduct.getOrDefault(product.getProductId(), Collections.emptyMap())))
+                .collect(Collectors.toList());
     }
 
     public ProductResponse mapToProductResponse(Product product) {
+        List<ProductReview> reviews = product.getProductId() != null
+                ? productReviewRepository.findByProduct_ProductIdOrderByCreatedAtDesc(product.getProductId())
+                        .stream().filter(r -> !r.isHiddenByAdmin()).collect(Collectors.toList())
+                : Collections.emptyList();
+        return mapToProductResponse(product, reviews, productSizeService.getSizeStockMap(product));
+    }
+
+    private ProductResponse mapToProductResponse(Product product, List<ProductReview> reviews,
+                                                 Map<String, Integer> sizeStock) {
         List<String> imageUrls = product.getImages() != null
                 ? product.getImages().stream().map(ProductImage::getImageUrl).collect(Collectors.toList())
                 : Collections.emptyList();
@@ -93,11 +132,8 @@ public class ProductService {
         // Calculate Amazon / Flipkart style MRP (Original Price for discount badge)
         BigDecimal originalPrice = product.getPrice().multiply(new BigDecimal("1.70")).setScale(0, RoundingMode.CEILING);
 
-        // Use visible database reviews when available
-        List<ProductReview> reviews = product.getProductId() != null
-                ? productReviewRepository.findByProduct_ProductIdOrderByCreatedAtDesc(product.getProductId())
-                        .stream().filter(r -> !r.isHiddenByAdmin()).collect(Collectors.toList())
-                : Collections.emptyList();
+        // Visible database reviews are passed in by the caller (bulk-loaded
+        // for listings, single query for one product).
         double rating;
         int reviewCount = reviews.size();
         if (reviewCount > 0) {
@@ -142,7 +178,7 @@ public class ProductService {
                 highlights,
                 specifications
         );
-        resp.setSizeStock(productSizeService.getSizeStockMap(product));
+        resp.setSizeStock(sizeStock);
         return resp;
     }
 }

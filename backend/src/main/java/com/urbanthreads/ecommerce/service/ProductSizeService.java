@@ -83,6 +83,29 @@ public class ProductSizeService {
         return parseJsonOrDefault(product);
     }
 
+    // Bulk version for product listings: one query for all products instead
+    // of one per product (remote database round trips dominate otherwise).
+    @Transactional(readOnly = true)
+    public Map<Long, Map<String, Integer>> getSizeStockMaps(List<Product> products) {
+        Map<Long, Map<String, Integer>> result = new HashMap<>();
+        List<Long> ids = products.stream()
+                .map(Product::getProductId)
+                .filter(Objects::nonNull)
+                .collect(java.util.stream.Collectors.toList());
+        if (!ids.isEmpty()) {
+            for (ProductSize ps : productSizeRepository.findByProduct_ProductIdInOrderByIdAsc(ids)) {
+                result.computeIfAbsent(ps.getProduct().getProductId(), k -> new LinkedHashMap<>())
+                        .put(ps.getSize(), ps.getStock());
+            }
+        }
+        for (Product product : products) {
+            if (product.getProductId() != null && !result.containsKey(product.getProductId())) {
+                result.put(product.getProductId(), parseJsonOrDefault(product));
+            }
+        }
+        return result;
+    }
+
     @Transactional
     public Map<String, Integer> updateSizeStock(Product product, Integer newTotalStock, Map<String, Integer> requestedMap) {
         Map<String, Integer> target;
