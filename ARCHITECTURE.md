@@ -1,6 +1,6 @@
 # ARCHITECTURE.md - ShopKart E-Commerce Platform
 
-> Full-stack clothing and apparel e-commerce platform built with **Java 17, Spring Boot 3, Spring Security, Spring Data JPA, React 18 (Vite), and MySQL 8**.
+> Full-stack clothing and apparel e-commerce platform built with **Java 17, Spring Boot 3, Spring Security, Spring Data JPA, React 18 (Vite), and PostgreSQL (Aiven)**.
 
 ---
 
@@ -16,7 +16,7 @@
 | Layer | Technology | Details |
 |---|---|---|
 | **Backend** | Java 17 + Spring Boot 3 | REST APIs, Spring Security, BCrypt, Spring Data JPA / Hibernate, JavaMail, Maven |
-| **Database** | MySQL 8 (`ecommerce_db`) + HikariCP | 23 normalized relational tables with primary keys, foreign keys, and indexes |
+| **Database** | PostgreSQL on Aiven (`defaultdb`, Flyway migrations) + HikariCP | 23 normalized relational tables with primary keys, foreign keys, and indexes |
 | **Security** | JWT + HTTP-only Cookies | Stateful session tracking in `jwt_tokens` with logout revocation and role guards (`ADMIN` / `CUSTOMER`) |
 | **Payments** | Razorpay Test Mode & COD | Server-side Razorpay order creation, HMAC SHA-256 verification, atomic DB transactions |
 | **Frontend** | React 18 + Vite | Component-based storefront (`frontend/src/`) with Vite `/api` and `/admin` proxy on port `3000` |
@@ -88,4 +88,4 @@
 2. **Role Guard & Route Protection:** Registration enforces `Role.CUSTOMER`. Unauthenticated calls to protected `/api/**` routes return `401 Unauthorized`; non-admin calls to `/admin/**` return `403 Forbidden`.
 3. **Stateful JWT Sessions:** Tokens are stored in `jwt_tokens` and deleted on logout; expired or revoked tokens are rejected by `JwtAuthenticationFilter`.
 4. **Transactional Order Integrity:** Server re-reads product price and size-wise stock from DB inside `@Transactional`, inserts `orders`, `order_items`, and `payments`, and deducts `products.stock` + `product_sizes.stock` atomically (rolling back on failure).
-5. **Startup & Runtime Failure Safety:** `DatabaseFailureAnalyzer` and `GlobalExceptionHandler` report `Database connection failed. Check MySQL is running and .env values are correct.` without exposing credentials.
+5. **Startup & Runtime Failure Safety:** `DatabaseFailureAnalyzer` and `GlobalExceptionHandler` report `Database connection failed. Check PostgreSQL is running and .env values are correct.` without exposing credentials.

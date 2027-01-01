@@ -1,6 +1,6 @@
 # ShopKart E-Commerce Platform
 
-> A full-stack clothing and apparel e-commerce web application built with **Java 17, Spring Boot 3, React (Vite), and MySQL 8**—featuring JWT authentication, size-wise inventory tracking, order-time Email OTP verification, PDF payment slips, PIN-code address auto-fill, a customer support chatbot, and an Admin Analytics Dashboard.
+> A full-stack clothing and apparel e-commerce web application built with **Java 17, Spring Boot 3, React (Vite), and PostgreSQL (Aiven)**—featuring JWT authentication, size-wise inventory tracking, order-time Email OTP verification, PDF payment slips, PIN-code address auto-fill, a customer support chatbot, and an Admin Analytics Dashboard.
 
 ---
 
@@ -29,7 +29,7 @@
 
 - **Admin Dashboard & Monitoring:**
   - Live database-backed KPIs, low-stock & out-of-stock alerts, category stock distribution, Day/Month/Year best-selling product rankings, order fulfillment & return/refund management, review moderation, real-time order notifications, audit logs, and CSV/PDF report exports.
-  - Database health endpoint at `GET /api/health/db` (HikariCP + MySQL status without exposing credentials).
+  - Database health endpoint at `GET /api/health/db` (HikariCP + PostgreSQL status without exposing credentials).
 
 ---
 
@@ -39,10 +39,10 @@
 Copy `.env.example` to `.env` at the project root and set your local values (never commit `.env`):
 ```env
 DB_HOST=localhost
-DB_PORT=3306
-DB_NAME=ecommerce_db
-DB_USER=root
-DB_PASSWORD=your_mysql_password
+DB_PORT=5432
+DB_NAME=defaultdb
+DB_USER=avnadmin
+DB_PASSWORD=your_postgres_password
 ```
 *(Optional email, Razorpay Test Mode, and Gemini keys are documented in `.env.example`.)*
 
@@ -66,9 +66,9 @@ npm run dev
 
 ---you check to 
 
-## 🗄️ MySQL Database Tables
+## 🗄️ PostgreSQL Database Tables
 
-Hibernate (`ddl-auto=update`) automatically manages the relational schema in MySQL `ecommerce_db` with primary keys, foreign keys, and indexes:
+Flyway (`db/migration/V1__init_schema.sql`) creates the relational schema in PostgreSQL `defaultdb` on Aiven (Hibernate validates it in prod with `ddl-auto=validate`) with primary keys, foreign keys, and indexes:
 - **Core Commerce:** `users`, `categories`, `products`, `product_sizes`, `product_images`, `cart_items`, `wishlist`, `saved_addresses`, `coupons`
 - **Orders & Payments:** `orders`, `order_items`, `payments`, `otp_verifications`
 - **Support & Reviews:** `reviews`, `help_queries`, `faqs`, `chat_sessions`, `chat_messages`
@@ -82,7 +82,7 @@ Hibernate (`ddl-auto=update`) automatically manages the relational schema in MyS
 Project-03/
 ├── .env.example                 # Required environment variable names (DB, Email, Razorpay, Gemini)
 ├── .gitignore                   # Excludes .env, secrets, DB files, build outputs & node_modules
-├── schema.sql                   # Base MySQL database schema
+├── schema.sql                   # Base PostgreSQL database schema
 ├── ARCHITECTURE.md              # System architecture overview
 ├── README.md                    # Documentation and setup guide
 ├── backend/                     # Spring Boot 3 Java Application
