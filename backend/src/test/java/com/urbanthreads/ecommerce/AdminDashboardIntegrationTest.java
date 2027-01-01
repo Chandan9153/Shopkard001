@@ -17,6 +17,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -33,10 +34,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
+@ActiveProfiles("test")
 @AutoConfigureMockMvc
 @TestMethodOrder(MethodOrderer.MethodName.class)
 @TestPropertySource(properties = {
-        "spring.datasource.url=jdbc:h2:mem:shopkart_admin_test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
+        "spring.datasource.url=jdbc:h2:mem:shopkart_admin_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
         "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.datasource.username=sa",
         "spring.datasource.password=",
@@ -72,12 +74,12 @@ class AdminDashboardIntegrationTest {
 
         LoginRequest cLogin = new LoginRequest();
         cLogin.setUsername("customer");
-        cLogin.setPassword("customer123");
+        cLogin.setPassword("test-only-customer-password");
         customerJwt = authService.login(cLogin);
 
         LoginRequest aLogin = new LoginRequest();
         aLogin.setUsername("admin");
-        aLogin.setPassword("admin123");
+        aLogin.setPassword("test-only-admin-password");
         adminJwt = authService.login(aLogin);
     }
 
@@ -335,7 +337,7 @@ class AdminDashboardIntegrationTest {
         mockMvc.perform(post("/api/auth/change-password")
                         .header("Authorization", "Bearer " + customerJwt)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"currentPassword\":\"customer123\",\"newPassword\":\"Updated@123\"}"))
+                        .content("{\"currentPassword\":\"test-only-customer-password\",\"newPassword\":\"Updated@123\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("Password updated successfully"));
 
@@ -353,13 +355,13 @@ class AdminDashboardIntegrationTest {
         mockMvc.perform(post("/api/auth/change-password")
                         .header("Authorization", "Bearer " + refreshedJwt)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"currentPassword\":\"Updated@123\",\"newPassword\":\"customer123\"}"))
+                        .content("{\"currentPassword\":\"Updated@123\",\"newPassword\":\"test-only-customer-password\"}"))
                 .andExpect(status().isOk());
 
         // Customer submits a query/question to Admin
         LoginRequest finalLogin = new LoginRequest();
         finalLogin.setUsername("customer");
-        finalLogin.setPassword("customer123");
+        finalLogin.setPassword("test-only-customer-password");
         String custToken = authService.login(finalLogin);
 
         MvcResult queryRes = mockMvc.perform(post("/api/support/queries")
@@ -490,16 +492,16 @@ class AdminDashboardIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.mustChangePassword").value(true));
 
-        // Customer sets their own new password -> clears mustChangePassword and restores customer123 cleanly
+        // Customer sets their own new password -> clears mustChangePassword and restores test-only-customer-password cleanly
         mockMvc.perform(post("/api/auth/change-password")
                         .header("Authorization", "Bearer " + tempJwt)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"currentPassword\":\"" + tempPw + "\",\"newPassword\":\"customer123\"}"))
+                        .content("{\"currentPassword\":\"" + tempPw + "\",\"newPassword\":\"test-only-customer-password\"}"))
                 .andExpect(status().isOk());
 
         LoginRequest restoredLogin = new LoginRequest();
         restoredLogin.setUsername("customer");
-        restoredLogin.setPassword("customer123");
+        restoredLogin.setPassword("test-only-customer-password");
         String restoredJwt = authService.login(restoredLogin);
         mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + restoredJwt))
                 .andExpect(status().isOk())
