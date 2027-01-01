@@ -3,6 +3,9 @@ package com.urbanthreads.ecommerce.config;
 import com.urbanthreads.ecommerce.entity.*;
 import com.urbanthreads.ecommerce.repository.*;
 import com.urbanthreads.ecommerce.service.ProductSizeService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
@@ -16,6 +19,8 @@ import java.util.List;
 @Component
 public class DataInitializer implements CommandLineRunner {
 
+    private static final Logger log = LoggerFactory.getLogger(DataInitializer.class);
+
     private final UserRepository userRepository;
     private final CategoryRepository categoryRepository;
     private final ProductRepository productRepository;
@@ -25,6 +30,10 @@ public class DataInitializer implements CommandLineRunner {
     private final ProductReviewRepository productReviewRepository;
     private final CouponRepository couponRepository;
     private final PasswordEncoder passwordEncoder;
+    private final String adminEmail;
+    private final String adminPassword;
+    private final String demoCustomerEmail;
+    private final String demoCustomerPassword;
 
     public DataInitializer(UserRepository userRepository,
                            CategoryRepository categoryRepository,
@@ -34,7 +43,11 @@ public class DataInitializer implements CommandLineRunner {
                            ProductSizeService productSizeService,
                            ProductReviewRepository productReviewRepository,
                            CouponRepository couponRepository,
-                           PasswordEncoder passwordEncoder) {
+                           PasswordEncoder passwordEncoder,
+                           @Value("${app.seed.admin.email:admin@urbanthreads.com}") String adminEmail,
+                           @Value("${app.seed.admin.password:}") String adminPassword,
+                           @Value("${app.seed.demo-customer.email:customer@urbanthreads.com}") String demoCustomerEmail,
+                           @Value("${app.seed.demo-customer.password:}") String demoCustomerPassword) {
         this.userRepository = userRepository;
         this.categoryRepository = categoryRepository;
         this.productRepository = productRepository;
@@ -44,6 +57,10 @@ public class DataInitializer implements CommandLineRunner {
         this.productReviewRepository = productReviewRepository;
         this.couponRepository = couponRepository;
         this.passwordEncoder = passwordEncoder;
+        this.adminEmail = (adminEmail == null || adminEmail.isBlank()) ? "admin@urbanthreads.com" : adminEmail.trim();
+        this.adminPassword = adminPassword;
+        this.demoCustomerEmail = (demoCustomerEmail == null || demoCustomerEmail.isBlank()) ? "customer@urbanthreads.com" : demoCustomerEmail.trim();
+        this.demoCustomerPassword = demoCustomerPassword;
     }
 
     private record SeedProduct(String name, String description, String price, int stock, String photoId) {}
@@ -51,21 +68,12 @@ public class DataInitializer implements CommandLineRunner {
     @Override
     @Transactional
     public void run(String... args) {
-        // 1. Seed Admin & Customer accounts only if users table is empty (BCrypt hashed)
-        if (userRepository.count() == 0) {
-            userRepository.save(new User(
-                    "admin",
-                    "admin@urbanthreads.com",
-                    passwordEncoder.encode("admin123"),
-                    Role.ADMIN
-            ));
-            userRepository.save(new User(
-                    "customer",
-                    "customer@urbanthreads.com",
-                    passwordEncoder.encode("customer123"),
-                    Role.CUSTOMER
-            ));
-        }
+        // 1. Seed Admin & demo Customer accounts only if absent, and only when their
+        //    password is provided via environment (ADMIN_PASSWORD / DEMO_CUSTOMER_PASSWORD).
+        //    No default passwords: this is a public repo, so a hardcoded fallback would
+        //    be a known credential on every deployment.
+        seedUserIfAbsent("admin", adminEmail, adminPassword, Role.ADMIN, "ADMIN_PASSWORD");
+        seedUserIfAbsent("customer", demoCustomerEmail, demoCustomerPassword, Role.CUSTOMER, "DEMO_CUSTOMER_PASSWORD");
 
         // 2. Seed categories and sample products only if tables are empty (never delete/overwrite existing data)
         if (categoryRepository.count() == 0 && productRepository.count() == 0) {
@@ -108,6 +116,19 @@ public class DataInitializer implements CommandLineRunner {
             couponRepository.save(new Coupon("ORDER15", "PERCENT", new BigDecimal("15"), new BigDecimal("1000"), null, true, "15% OFF on orders ₹1,000+"));
             couponRepository.save(new Coupon("ORDER20", "PERCENT", new BigDecimal("20"), new BigDecimal("2000"), null, true, "20% OFF on orders ₹2,000+"));
         }
+    }
+
+    private void seedUserIfAbsent(String username, String email, String password, Role role, String passwordEnvVar) {
+        if (userRepository.existsByEmailIgnoreCase(email) || userRepository.existsByUsernameIgnoreCase(username)) {
+            return;
+        }
+        if (password == null || password.isBlank()) {
+            log.warn("{} is not set; skipping seeding of {} user '{}'. Set {} in the environment to create this account.",
+                    passwordEnvVar, role, username, passwordEnvVar);
+            return;
+        }
+        userRepository.save(new User(username, email, passwordEncoder.encode(password), role));
+        log.info("Seeded {} user '{}'.", role, username);
     }
 
     private Category ensureCategory(String name) {

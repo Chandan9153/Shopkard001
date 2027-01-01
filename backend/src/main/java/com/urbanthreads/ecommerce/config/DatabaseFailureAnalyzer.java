@@ -26,7 +26,7 @@ public class DatabaseFailureAnalyzer extends AbstractFailureAnalyzer<Throwable> 
                     || msg.contains("unknown database")) {
                 return new FailureAnalysis(
                         HealthController.DB_FAILURE_MESSAGE,
-                        "Ensure MySQL is running and verify DB_HOST, DB_PORT, DB_NAME, DB_USER, and DB_PASSWORD in .env or environment variables.",
+                        "Ensure PostgreSQL is running and verify DB_HOST, DB_PORT, DB_NAME, DB_USER, and DB_PASSWORD in .env or environment variables.",
                         cause
                 );
             }
