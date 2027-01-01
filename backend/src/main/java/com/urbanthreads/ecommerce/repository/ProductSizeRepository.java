@@ -8,6 +8,7 @@ import java.util.Optional;
 
 public interface ProductSizeRepository extends JpaRepository<ProductSize, Long> {
     List<ProductSize> findByProduct_ProductIdOrderByIdAsc(Long productId);
+    List<ProductSize> findByProduct_ProductIdInOrderByIdAsc(java.util.Collection<Long> productIds);
     Optional<ProductSize> findByProduct_ProductIdAndSizeIgnoreCase(Long productId, String size);
     void deleteByProduct_ProductId(Long productId);
 }

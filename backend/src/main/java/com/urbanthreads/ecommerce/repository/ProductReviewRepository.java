@@ -9,6 +9,7 @@ import java.util.List;
 @Repository
 public interface ProductReviewRepository extends JpaRepository<ProductReview, Long> {
     List<ProductReview> findByProduct_ProductIdOrderByCreatedAtDesc(Long productId);
+    List<ProductReview> findByProduct_ProductIdInOrderByCreatedAtDesc(java.util.Collection<Long> productIds);
     List<ProductReview> findByProduct_ProductIdAndHiddenByAdminFalseOrderByCreatedAtDesc(Long productId);
     List<ProductReview> findAllByOrderByCreatedAtDesc();
     List<ProductReview> findByUser_UserIdOrderByCreatedAtDesc(Long userId);
