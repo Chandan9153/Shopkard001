@@ -21,7 +21,7 @@ public class HealthController {
 
     private static final Logger log = LoggerFactory.getLogger(HealthController.class);
     public static final String DB_FAILURE_MESSAGE =
-            "Database connection failed. Check MySQL is running and .env values are correct.";
+            "Database connection failed. Check PostgreSQL is running and .env values are correct.";
 
     private final DataSource dataSource;
 
@@ -39,7 +39,7 @@ public class HealthController {
             String productName = conn.getMetaData().getDatabaseProductName();
             body.put("connected", ok);
             body.put("status", ok ? "UP" : "DOWN");
-            body.put("database", productName != null ? productName : "MySQL");
+            body.put("database", productName != null ? productName : "PostgreSQL");
             body.put("message", ok ? "Database connected" : DB_FAILURE_MESSAGE);
             return ResponseEntity.status(ok ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE).body(body);
         } catch (Exception ex) {
