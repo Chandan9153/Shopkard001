@@ -9,12 +9,12 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 @Component
 public class DataInitializer implements CommandLineRunner {
@@ -65,9 +65,15 @@ public class DataInitializer implements CommandLineRunner {
 
     private record SeedProduct(String name, String description, String price, int stock, String photoId) {}
 
+    // Deliberately NOT one big @Transactional: on a remote free-tier database
+    // (Render -> Aiven) seeding is thousands of round trips. Committing each
+    // save as it goes makes progress visible, keeps one slow step from
+    // rolling back everything, and lets a restart resume instead of redoing
+    // the whole seed inside a single long transaction.
     @Override
-    @Transactional
     public void run(String... args) {
+        log.info("DataInitializer starting: categories={}, products={}",
+                categoryRepository.count(), productRepository.count());
         // 1. Seed Admin & demo Customer accounts only if absent, and only when their
         //    password is provided via environment (ADMIN_PASSWORD / DEMO_CUSTOMER_PASSWORD).
         //    No default passwords: this is a public repo, so a hardcoded fallback would
@@ -75,8 +81,10 @@ public class DataInitializer implements CommandLineRunner {
         seedUserIfAbsent("admin", adminEmail, adminPassword, Role.ADMIN, "ADMIN_PASSWORD");
         seedUserIfAbsent("customer", demoCustomerEmail, demoCustomerPassword, Role.CUSTOMER, "DEMO_CUSTOMER_PASSWORD");
 
-        // 2. Seed categories and sample products only if tables are empty (never delete/overwrite existing data)
-        if (categoryRepository.count() == 0 && productRepository.count() == 0) {
+        // 2. Seed categories and sample products when no products exist yet
+        //    (never delete/overwrite existing data; category/product creation
+        //    is guarded by name, so a restart after a partial seed resumes)
+        if (productRepository.count() == 0) {
             Category mens = ensureCategory("Men");
             Category womens = ensureCategory("Women");
             Category kids = ensureCategory("Kids");
@@ -90,6 +98,8 @@ public class DataInitializer implements CommandLineRunner {
             seedCategoryProducts(ethnic, ethnicProducts());
             seedCategoryProducts(streetwear, hoodiesAndTeesProducts());
             seedCategoryProducts(winter, winterProducts());
+            log.info("Seeded sample catalog: categories={}, products={}",
+                    categoryRepository.count(), productRepository.count());
         } else if (productSizeRepository.count() == 0 && productRepository.count() > 0) {
             // Non-destructive backfill of product_sizes for upgraded databases
             for (Product p : productRepository.findAll()) {
@@ -106,6 +116,7 @@ public class DataInitializer implements CommandLineRunner {
 
         // 4. Seed active promotional coupon codes only if coupons table is empty
         if (couponRepository.count() == 0) {
+            log.info("Seeding promotional coupons");
             couponRepository.save(new Coupon("SHOP10", "PERCENT", new BigDecimal("10"), new BigDecimal("999"), new BigDecimal("500"), true, "10% OFF (up to ₹500) on orders ₹999+"));
             couponRepository.save(new Coupon("SAVE200", "FLAT", new BigDecimal("200"), new BigDecimal("1499"), null, true, "Flat ₹200 OFF on orders ₹1,499+"));
             couponRepository.save(new Coupon("WELCOME15", "PERCENT", new BigDecimal("15"), new BigDecimal("1999"), new BigDecimal("750"), true, "15% OFF (up to ₹750) on orders ₹1,999+"));
@@ -116,6 +127,9 @@ public class DataInitializer implements CommandLineRunner {
             couponRepository.save(new Coupon("ORDER15", "PERCENT", new BigDecimal("15"), new BigDecimal("1000"), null, true, "15% OFF on orders ₹1,000+"));
             couponRepository.save(new Coupon("ORDER20", "PERCENT", new BigDecimal("20"), new BigDecimal("2000"), null, true, "20% OFF on orders ₹2,000+"));
         }
+
+        log.info("DataInitializer finished: categories={}, products={}, coupons={}",
+                categoryRepository.count(), productRepository.count(), couponRepository.count());
     }
 
     private void seedUserIfAbsent(String username, String email, String password, Role role, String passwordEnvVar) {
@@ -137,6 +151,7 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     private void seedCategoryProducts(Category category, List<SeedProduct> items) {
+        log.info("Seeding {} products for category '{}'", items.size(), category.getCategoryName());
         for (SeedProduct item : items) {
             if (!productRepository.existsByNameIgnoreCase(item.name())) {
                 createProduct(
@@ -307,8 +322,9 @@ public class DataInitializer implements CommandLineRunner {
                 {"Priya Sharma", "5", "Exactly like the photos", "Loved the colour and fall of the material. Delivered fast and looks super stylish.", "11"},
                 {"Rohan Verma", "4", "Comfortable for daily wear", "Nice texture and clean cut. After wash also the colour and shape stayed intact.", "6"}
         };
+        List<ProductReview> reviews = new ArrayList<>();
         for (String[] t : templates) {
-            productReviewRepository.save(new ProductReview(
+            reviews.add(new ProductReview(
                     product,
                     null,
                     t[0],
@@ -319,6 +335,7 @@ public class DataInitializer implements CommandLineRunner {
                     Integer.parseInt(t[4])
             ));
         }
+        productReviewRepository.saveAll(reviews);
     }
 
     private List<String> generateProductAngles(String baseUrl) {
@@ -332,17 +349,23 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     private void createProduct(String name, String desc, BigDecimal price, int stock, Category category, List<String> imgUrls) {
+        // Set size-stock JSON up front and write size rows directly: the old
+        // path re-saved the product and queried for existing sizes per product,
+        // which is many extra round trips on a remote database.
+        Map<String, Integer> sizeMap = productSizeService.buildEvenDistribution(category.getCategoryName(), stock);
         Product p = new Product(name, desc, price, stock, category);
+        p.setSizeStockJson(productSizeService.toJson(sizeMap));
         Product saved = productRepository.save(p);
 
         List<ProductImage> imageEntities = new ArrayList<>();
         for (String url : imgUrls) {
-            ProductImage img = new ProductImage(saved, url);
-            productImageRepository.save(img);
-            imageEntities.add(img);
+            imageEntities.add(new ProductImage(saved, url));
         }
+        productImageRepository.saveAll(imageEntities);
         saved.setImages(imageEntities);
-        productRepository.save(saved);
-        productSizeService.ensureInitialized(saved);
+
+        List<ProductSize> sizeRows = new ArrayList<>();
+        sizeMap.forEach((size, sizeStock) -> sizeRows.add(new ProductSize(saved, size, sizeStock)));
+        productSizeRepository.saveAll(sizeRows);
     }
 }
