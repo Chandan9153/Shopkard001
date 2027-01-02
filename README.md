@@ -4,6 +4,63 @@
 
 ---
 
+## 🔗 Live Demo
+
+| Part | Link |
+|---|---|
+| **Website (Frontend)** | https://shopkard001.vercel.app |
+| **Backend API** | https://shopkart-backend-en3p.onrender.com |
+| **API Health Check** | https://shopkart-backend-en3p.onrender.com/api/health/db |
+| **Products API** | https://shopkart-backend-en3p.onrender.com/api/products |
+
+> Note: The backend runs on a free tier, so the first request after a long idle period can take a minute while the server wakes up. After that, responses are fast (products API ~2-4 seconds for 120 products).
+
+![ShopKart product](https://images.unsplash.com/photo-1596755094514-f87e34085b2c?auto=format&fit=crop&w=1000&q=85)
+
+---
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+    User([User Browser]) --> FE[React + Vite Frontend<br/>Vercel]
+    FE -->|REST API / JSON| BE[Spring Boot 3 Backend<br/>Java 17 · Render · Docker]
+    BE -->|Spring Data JPA| DB[(PostgreSQL<br/>Aiven)]
+    BE --> JWT[JWT Auth<br/>HTTP-only cookie]
+    BE --> Pay[Razorpay Test Mode<br/>+ Cash on Delivery]
+```
+
+**Request flow example — viewing products:**
+1. React frontend calls `GET /api/products` on the Spring Boot backend.
+2. Controller → Service → Spring Data JPA Repository.
+3. Products, images, reviews and size-wise stock are loaded in bulk queries from PostgreSQL (no per-product N+1 queries).
+4. JSON response is rendered as product cards in React.
+
+---
+
+## 🛠️ Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | React 18, Vite, JavaScript, CSS |
+| Backend | Java 17, Spring Boot 3, Spring Security, Spring Data JPA |
+| Database | PostgreSQL (Aiven), Flyway migrations, HikariCP |
+| Authentication | JWT in HTTP-only cookies, BCrypt password hashing, role-based access (ADMIN / CUSTOMER) |
+| Build & Deploy | Maven, Docker, Render (backend), Vercel (frontend) |
+| Testing | JUnit / Spring Boot integration tests (34 tests) |
+
+---
+
+## 📈 Engineering Highlights
+
+- **MySQL → PostgreSQL migration:** converted the full backend (driver, Flyway migration SQL, dialect, deployment config) from MySQL to PostgreSQL for cloud deployment, verified with tests and a real PostgreSQL run before deploying.
+- **Performance fix (N+1 queries):** the products API initially took ~89 seconds because images, reviews and size stock were queried per product. Rewrote it with bulk loading (EntityGraph + single queries for reviews/size stock), bringing it down to ~4 seconds.
+- **Progressive data seeding:** sample catalog (6 categories, 120 products, coupons) seeds in committed batches with progress logs, so a slow cloud database does not block startup.
+- **Security:** no hardcoded passwords or JWT secrets in code — all secrets come from environment variables; admin account is seeded only when `ADMIN_PASSWORD` is set in the host settings.
+- **SEO:** meta description, `robots.txt`, `sitemap.xml`, and Google Search Console verification — the live site is indexed on Google.
+
+---
+
 ## 🌟 Features Overview
 
 - **Authentication & Security:**
@@ -64,7 +121,7 @@ npm run dev
 - **Frontend URL:** `http://localhost:3000` (built with **React 18 + Vite**, proxying `/api/*` and `/admin/*` to port `8080`).
 - New accounts created from the registration page are automatically assigned the `CUSTOMER` role.
 
----you check to 
+---
 
 ## 🗄️ PostgreSQL Database Tables
 
